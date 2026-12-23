@@ -4,6 +4,81 @@ export function getLaravelApiBase() {
   return (process.env.LARAVEL_API_URL || DEFAULT_LARAVEL_API).replace(/\/$/, '')
 }
 
+export type LaravelSiteData = {
+  branches?: Array<{
+    id: number
+    slug: string
+    name: string
+    city: string
+    city_arabic?: string
+    region: string
+    region_arabic?: string
+    address: string
+    phone?: string
+    image?: string | null
+    is_open: boolean | number
+    closed_note?: string
+    avail_days?: string
+    avail_start?: string
+    avail_end?: string
+  }>
+  services?: Array<{
+    id: number
+    title: string
+    description: string
+    button_label: string
+    href: string
+    active: boolean | number
+  }>
+  offers?: Array<{
+    id: number
+    title: string
+    description: string
+    badge: string | null
+    href: string | null
+    active: boolean | number
+  }>
+  prices?: Array<{
+    id: number
+    group_key: string
+    name: string
+    name_arabic: string
+    duration: string | null
+    duration_arabic: string | null
+    price: number
+    price_usd: number
+  }>
+  gallery?: Array<{
+    id: number
+    title: string
+    alt: string
+    image: string
+  }>
+  contact_profiles?: Array<{
+    id: number
+    label: string
+    phone: string
+    whatsapp: string | null
+    email: string
+    address: string
+    notice_text: string
+    is_active: boolean | number
+  }>
+  settings?: Record<string, string>
+  booked_slots?: Array<{
+    location: string
+    requested_date: string
+    requested_time: string
+  }>
+  blocked_slots?: Array<{
+    id: number
+    location: string
+    date: string
+    time_slot: string
+    reason: string
+  }>
+}
+
 async function fetchFromLaravel<T>(path: string): Promise<T | null> {
   try {
     const res = await fetch(`${getLaravelApiBase()}${path}`, {
@@ -20,7 +95,7 @@ async function fetchFromLaravel<T>(path: string): Promise<T | null> {
 
 export const laravelApi = {
   getHealth: () => fetchFromLaravel<Record<string, unknown>>('/health'),
-  getFrontSite: () => fetchFromLaravel<Record<string, unknown>>('/site'),
+  getFrontSite: () => fetchFromLaravel<LaravelSiteData>('/site'),
   getBranches: () => fetchFromLaravel<unknown[]>('/branches'),
   getAdminDashboard: () => fetchFromLaravel<Record<string, unknown>>('/admin/dashboard'),
   getAdminBookings: () => fetchFromLaravel<unknown[]>('/bookings'),

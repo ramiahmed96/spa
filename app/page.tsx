@@ -5,6 +5,7 @@ import { db } from '@/lib/db'
 import { blockedSlots, bookingRequests, branches, contactProfiles, galleryImages, menuPrices, offers, services, settings } from '@/lib/schema'
 import { getBranchScheduleFromRow, type BranchSchedule } from '@/lib/availability'
 import { getClientSession } from '@/lib/client-auth'
+import { laravelApi } from '@/lib/laravel-api'
 import { recordPageVisit } from '@/lib/visitor-tracker'
 import { BookingCalendar } from '@/components/booking-calendar'
 import { PricingSection } from '@/components/pricing-section'
@@ -68,10 +69,32 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ l
   const isArabic = params.lang === 'ar'
   await recordPageVisit(isArabic ? 'ar' : 'en')
   const client = await getClientSession()
-  const values = settingMap()
+  const localValues = settingMap()
+  const remoteSite = await laravelApi.getFrontSite()
+  const values = { ...localValues, ...(remoteSite?.settings ?? {}) }
   const get = (key: string, fallback: string) => values[key] || fallback
 
-  const branchRows = db.select().from(branches).orderBy(asc(branches.sortOrder), asc(branches.id)).all()
+  const localBranchRows = db.select().from(branches).orderBy(asc(branches.sortOrder), asc(branches.id)).all()
+  const remoteBranches = remoteSite?.branches?.length
+    ? remoteSite.branches.map((b) => ({
+        name: b.name,
+        city: b.city,
+        cityArabic: b.city_arabic || b.city,
+        region: b.region,
+        regionArabic: b.region_arabic || b.region,
+        countryLabel: b.region,
+        countryLabelArabic: b.region_arabic || b.region,
+        address: b.address,
+        phone: b.phone || '',
+        image: b.image || '/images/cairo-location.png',
+        isOpen: Boolean(b.is_open),
+        closedNote: b.closed_note || 'Temporarily closed — please book with another branch.',
+        availDays: b.avail_days || '0,1,2,3,4,5,6',
+        availStart: b.avail_start || '10:00',
+        availEnd: b.avail_end || '18:00',
+      }))
+    : null
+  const branchRows = remoteBranches ?? localBranchRows
   const bookingLocations = branchRows.map((branch) => ({
     value: branch.name,
     city: branch.city,
@@ -92,15 +115,60 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ l
   }))
   const openLocations = bookingLocations.filter((location) => location.isOpen)
 
-  const profiles = db.select().from(contactProfiles).orderBy(asc(contactProfiles.id)).all()
+  const localProfiles = db.select().from(contactProfiles).orderBy(asc(contactProfiles.id)).all()
+  const profiles = remoteSite?.contact_profiles?.length
+    ? remoteSite.contact_profiles.map((p) => ({
+        id: p.id,
+        label: p.label,
+        phone: p.phone,
+        whatsapp: p.whatsapp,
+        email: p.email,
+        address: p.address,
+        noticeText: p.notice_text,
+        isActive: Boolean(p.is_active),
+      }))
+    : localProfiles
   const activeContacts = profiles.filter((profile) => profile.isActive)
   const visibleContacts = activeContacts.length ? activeContacts : profiles.slice(0, 2)
   const contact = visibleContacts[0] ?? profiles[0]
   const usaContact = profiles.find((profile) => /usa|united states|philadelphia/i.test(`${profile.label} ${profile.address}`))
-  const serviceList = db.select().from(services).where(eq(services.active, true)).orderBy(asc(services.sortOrder)).all()
-  const offerList = db.select().from(offers).where(eq(offers.active, true)).orderBy(asc(offers.sortOrder)).all()
-  const priceList = db.select().from(menuPrices).orderBy(asc(menuPrices.groupKey), asc(menuPrices.sortOrder)).all()
-  const galleryList = db.select().from(galleryImages).orderBy(asc(galleryImages.sortOrder)).all()
+
+  const serviceList = remoteSite?.services?.length
+    ? remoteSite.services.map((s) => ({
+        id: s.id,
+        title: s.title,
+        description: s.description,
+        buttonLabel: s.button_label,
+        href: s.href,
+      }))
+    : db.select().from(services).where(eq(services.active, true)).orderBy(asc(services.sortOrder)).all()
+
+  const offerList = remoteSite?.offers?.length
+    ? remoteSite.offers.map((o) => ({
+        id: o.id,
+        title: o.title,
+        description: o.description,
+        badge: o.badge,
+        href: o.href,
+      }))
+    : db.select().from(offers).where(eq(offers.active, true)).orderBy(asc(offers.sortOrder)).all()
+
+  const priceList = remoteSite?.prices?.length
+    ? remoteSite.prices.map((p) => ({
+        id: p.id,
+        groupKey: p.group_key,
+        name: p.name,
+        nameArabic: p.name_arabic,
+        duration: p.duration,
+        durationArabic: p.duration_arabic,
+        price: p.price,
+        priceUsd: p.price_usd,
+      }))
+    : db.select().from(menuPrices).orderBy(asc(menuPrices.groupKey), asc(menuPrices.sortOrder)).all()
+
+  const galleryList = remoteSite?.gallery?.length
+    ? remoteSite.gallery
+    : db.select().from(galleryImages).orderBy(asc(galleryImages.sortOrder)).all()
 
   const siteName = get('site_name', 'Aestheticali Spa')
   const phone = contact?.phone ?? '215.526.1800'
@@ -168,16 +236,30 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ l
   const schedules: Record<string, BranchSchedule> = Object.fromEntries(
     bookingLocations.map((loc) => [loc.value, getBranchScheduleFromRow(loc, slotMinutes)])
   )
-  const bookedSlotRows = db
-    .select({
-      location: bookingRequests.location,
-      requestedDate: bookingRequests.requestedDate,
-      requestedTime: bookingRequests.requestedTime,
-    })
-    .from(bookingRequests)
-    .where(and(gte(bookingRequests.requestedDate, todayStr), ne(bookingRequests.status, 'closed')))
-    .all()
-  const blockedSlotRows = db.select().from(blockedSlots).where(gte(blockedSlots.date, todayStr)).all()
+  const bookedSlotRows = remoteSite?.booked_slots
+    ? remoteSite.booked_slots.map((b) => ({
+        location: b.location,
+        requestedDate: b.requested_date,
+        requestedTime: b.requested_time,
+      }))
+    : db
+        .select({
+          location: bookingRequests.location,
+          requestedDate: bookingRequests.requestedDate,
+          requestedTime: bookingRequests.requestedTime,
+        })
+        .from(bookingRequests)
+        .where(and(gte(bookingRequests.requestedDate, todayStr), ne(bookingRequests.status, 'closed')))
+        .all()
+  const blockedSlotRows = remoteSite?.blocked_slots
+    ? remoteSite.blocked_slots.map((s) => ({
+        id: s.id,
+        location: s.location,
+        date: s.date,
+        timeSlot: s.time_slot,
+        reason: s.reason,
+      }))
+    : db.select().from(blockedSlots).where(gte(blockedSlots.date, todayStr)).all()
 
   const egpPerUsdRaw = Number(get('egp_per_usd', '50'))
   const egpPerUsd = Number.isFinite(egpPerUsdRaw) && egpPerUsdRaw > 0 ? egpPerUsdRaw : 50
