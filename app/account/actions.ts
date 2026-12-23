@@ -86,7 +86,7 @@ export async function registerClient(formData: FormData) {
     name: parsed.data.name,
     email: parsed.data.email,
     phone: parsed.data.phone,
-    password,
+    password_hash: passwordHash,
   })
   await setClientSessionCookie(clientId)
   revalidatePath('/admin/tickets')

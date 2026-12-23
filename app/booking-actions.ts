@@ -76,21 +76,9 @@ export async function submitBookingRequest(formData: FormData) {
   }
 
   const client = await getClientSession()
-  db.insert(bookingRequests).values({
-    ...parsed.data,
-    clientId: client?.id ?? null,
-    status: 'new',
-    createdAt: new Date().toISOString(),
-  }).run()
 
-  notifyAdmin({
-    type: 'booking',
-    title: `New booking: ${parsed.data.service}`,
-    message: `${parsed.data.name} booked ${parsed.data.location} on ${parsed.data.requestedDate} at ${parsed.data.requestedTime}`,
-    href: '/admin/bookings',
-  })
-
-  await sendToLaravel('/bookings', {
+  // Authoritative booking write to Laravel backend (no silent local/tmp fallback)
+  const remoteResult = await sendToLaravel('/bookings', {
     name: parsed.data.name,
     email: parsed.data.email,
     phone: parsed.data.phone,
@@ -100,6 +88,30 @@ export async function submitBookingRequest(formData: FormData) {
     requested_time: parsed.data.requestedTime,
     message: parsed.data.message,
     client_id: client?.id ?? null,
+  })
+
+  if (!remoteResult.ok) {
+    if (remoteResult.status === 409) {
+      redirect('/?booking=taken#booking')
+    }
+    redirect('/?booking=failed#booking')
+  }
+
+  // Mirror locally only when not on ephemeral serverless /tmp (local dev)
+  if (process.env.VERCEL !== '1' && process.env.NODE_ENV !== 'production') {
+    db.insert(bookingRequests).values({
+      ...parsed.data,
+      clientId: client?.id ?? null,
+      status: 'new',
+      createdAt: new Date().toISOString(),
+    }).run()
+  }
+
+  notifyAdmin({
+    type: 'booking',
+    title: `New booking: ${parsed.data.service}`,
+    message: `${parsed.data.name} booked ${parsed.data.location} on ${parsed.data.requestedDate} at ${parsed.data.requestedTime}`,
+    href: '/admin/bookings',
   })
 
   await sendAdminEmail({

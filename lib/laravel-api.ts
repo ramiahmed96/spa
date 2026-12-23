@@ -89,10 +89,14 @@ export type LaravelSiteData = {
   }>
 }
 
-async function fetchFromLaravel<T>(path: string): Promise<T | null> {
+async function fetchFromLaravel<T>(path: string, useAdminToken = false): Promise<T | null> {
   try {
+    const token = process.env.LARAVEL_API_TOKEN || ''
     const res = await fetch(`${getLaravelApiBase()}${path}`, {
-      headers: { Accept: 'application/json' },
+      headers: {
+        Accept: 'application/json',
+        ...(useAdminToken && token ? { Authorization: `Bearer ${token}` } : {}),
+      },
       cache: 'no-store',
       signal: AbortSignal.timeout(4000),
     })
@@ -107,9 +111,9 @@ export const laravelApi = {
   getHealth: () => fetchFromLaravel<Record<string, unknown>>('/health'),
   getFrontSite: () => fetchFromLaravel<LaravelSiteData>('/site'),
   getBranches: () => fetchFromLaravel<unknown[]>('/branches'),
-  getAdminDashboard: () => fetchFromLaravel<Record<string, unknown>>('/admin/dashboard'),
-  getAdminBookings: () => fetchFromLaravel<unknown[]>('/bookings'),
-  getAdminClients: () => fetchFromLaravel<unknown[]>('/clients'),
-  getAdminTickets: () => fetchFromLaravel<unknown[]>('/tickets'),
-  getAdminVisitors: (page = 1) => fetchFromLaravel<Record<string, unknown>>(`/visitors?page=${page}`),
+  getAdminDashboard: () => fetchFromLaravel<Record<string, unknown>>('/admin/dashboard', true),
+  getAdminBookings: () => fetchFromLaravel<unknown[]>('/bookings', true),
+  getAdminClients: () => fetchFromLaravel<unknown[]>('/clients', true),
+  getAdminTickets: () => fetchFromLaravel<unknown[]>('/tickets', true),
+  getAdminVisitors: (page = 1) => fetchFromLaravel<Record<string, unknown>>(`/visitors?page=${page}`, true),
 }

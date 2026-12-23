@@ -139,6 +139,11 @@ export function BookingCalendar({
           {isArabic ? 'عذراً، هذا الموعد تم حجزه للتو. يرجى اختيار وقت آخر متاح.' : 'Sorry, that time slot was just booked. Please choose another available time.'}
         </p>
       )}
+      {feedback === 'failed' && (
+        <p className="booking-feedback booking-feedback-error" role="alert">
+          {isArabic ? 'لم يتم تأكيد الحجز بسبب مشكلة في الاتصال بالخادم. يرجى المحاولة مرة أخرى أو الاتصال بنا.' : 'Your booking was not confirmed because our booking server could not save it. Please try again or call us directly.'}
+        </p>
+      )}
       {feedback === 'invalid' && (
         <p className="booking-feedback booking-feedback-error" role="alert">
           {isArabic ? 'يرجى التحقق من التفاصيل واختيار يوم ووقت متاحين.' : 'Please check your details and select an available date and time.'}

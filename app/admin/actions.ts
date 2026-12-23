@@ -886,7 +886,8 @@ export async function updateSystemSettings(formData: FormData) {
   for (const [key, value] of Object.entries(updates)) {
     db.insert(settings).values({ key, value }).onConflictDoUpdate({ target: settings.key, set: { value } }).run()
   }
-  await syncTableToLaravel('settings', 'upsert_many', { items: updates })
+  const { smtp_pass: _omitSmtpPass, ...safeSyncUpdates } = updates
+  await syncTableToLaravel('settings', 'upsert_many', { items: safeSyncUpdates })
   revalidateAll()
   redirect('/admin/settings?saved=1')
 }
