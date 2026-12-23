@@ -1,6 +1,7 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   images: { unoptimized: true },
+  serverExternalPackages: ['better-sqlite3'],
   experimental: { serverActions: { bodySizeLimit: '20mb' } },
   async headers() {
     return [{

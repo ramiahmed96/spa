@@ -1,12 +1,25 @@
+import bcrypt from 'bcryptjs'
 import Database from 'better-sqlite3'
 import { drizzle } from 'drizzle-orm/better-sqlite3'
-import { mkdirSync } from 'node:fs'
+import { accessSync, constants, mkdirSync } from 'node:fs'
 import path from 'node:path'
 import * as schema from './schema'
 
-const dataDir = path.join(process.cwd(), 'data')
-mkdirSync(dataDir, { recursive: true })
-const sqlite = new Database(path.join(dataDir, 'app.db'))
+function resolveDbPath() {
+  if (process.env.VERCEL === '1') {
+    return '/tmp/aestheticali-app.db'
+  }
+  const dataDir = path.join(process.cwd(), 'data')
+  try {
+    mkdirSync(dataDir, { recursive: true })
+    accessSync(dataDir, constants.W_OK)
+    return path.join(dataDir, 'app.db')
+  } catch {
+    return '/tmp/aestheticali-app.db'
+  }
+}
+
+const sqlite = new Database(resolveDbPath())
 sqlite.pragma('journal_mode = WAL')
 sqlite.pragma('foreign_keys = ON')
 
@@ -271,6 +284,14 @@ export function migrate() {
       getSetting('avail_egypt_end', '20:00'),
       1
     )
+  }
+
+  const adminCount = (sqlite.prepare('SELECT COUNT(*) AS count FROM admin_users').get() as { count: number }).count
+  const envEmail = process.env.ADMIN_EMAIL?.trim().toLowerCase()
+  const envPass = process.env.ADMIN_PASSWORD
+  if (!adminCount && envEmail && envPass && envPass.length >= 12) {
+    const hash = bcrypt.hashSync(envPass, 10)
+    sqlite.prepare('INSERT OR IGNORE INTO admin_users (email, password_hash) VALUES (?, ?)').run(envEmail, hash)
   }
 }
 
