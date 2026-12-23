@@ -8,6 +8,7 @@ import { z } from 'zod'
 import { db } from '@/lib/db'
 import { clientLoginLogs, clients, supportTickets, ticketMessages } from '@/lib/schema'
 import { clearClientSessionCookie, getClientSession, getRequestIp, isIpBlocked, setClientSessionCookie } from '@/lib/client-auth'
+import { sendToLaravel } from '@/lib/laravel-sync'
 import { notifyAdmin } from '@/lib/notifications'
 
 function logClientAttempt(clientId: number | null, email: string, ipAddress: string, status: 'success' | 'failed' | 'blocked') {
@@ -79,6 +80,12 @@ export async function registerClient(formData: FormData) {
     title: `New client registered: ${parsed.data.name}`,
     message: `${parsed.data.email} · ${parsed.data.phone}`,
     href: '/admin/clients',
+  })
+  await sendToLaravel('/clients/register', {
+    name: parsed.data.name,
+    email: parsed.data.email,
+    phone: parsed.data.phone,
+    password,
   })
   await setClientSessionCookie(clientId)
   revalidatePath('/admin/tickets')
@@ -221,6 +228,13 @@ export async function createSupportTicket(formData: FormData) {
     title: `New ticket #${ticketId}: ${parsed.data.subject}`,
     message: `${client.name} (${parsed.data.category}): ${parsed.data.message.slice(0, 120)}`,
     href: '/admin/tickets',
+  })
+  await sendToLaravel('/tickets', {
+    client_id: client.id,
+    subject: parsed.data.subject,
+    category: parsed.data.category,
+    message: parsed.data.message,
+    sender_name: client.name,
   })
 
   revalidatePath('/account')

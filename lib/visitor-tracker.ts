@@ -1,6 +1,7 @@
 import { and, eq, gte } from 'drizzle-orm'
 import { headers } from 'next/headers'
 import { db } from './db'
+import { sendToLaravel } from './laravel-sync'
 import { visitorLogs } from './schema'
 
 const SIX_HOURS_MS = 6 * 60 * 60 * 1000
@@ -94,6 +95,16 @@ export async function recordPageVisit(lang: 'en' | 'ar') {
       device: detectDevice(ua),
       createdAt: new Date().toISOString(),
     }).run()
+
+    void sendToLaravel('/visitors', {
+      ip_address: ipAddress,
+      path: lang === 'ar' ? '/?lang=ar' : '/',
+      lang,
+      country,
+      city,
+      referrer: cleanReferrer(h.get('referer')),
+      device: detectDevice(ua),
+    })
   } catch {
     // Never let analytics recording interrupt rendering
   }

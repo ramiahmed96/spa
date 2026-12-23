@@ -7,6 +7,7 @@ import { db } from '@/lib/db'
 import { blockedSlots, bookingRequests, branches, services, settings } from '@/lib/schema'
 import { getBranchScheduleFromRow, getSlotsForDate } from '@/lib/availability'
 import { getClientSession } from '@/lib/client-auth'
+import { sendToLaravel } from '@/lib/laravel-sync'
 import { notifyAdmin } from '@/lib/notifications'
 
 const bookingSchema = z.object({
@@ -86,6 +87,18 @@ export async function submitBookingRequest(formData: FormData) {
     title: `New booking: ${parsed.data.service}`,
     message: `${parsed.data.name} booked ${parsed.data.location} on ${parsed.data.requestedDate} at ${parsed.data.requestedTime}`,
     href: '/admin/bookings',
+  })
+
+  await sendToLaravel('/bookings', {
+    name: parsed.data.name,
+    email: parsed.data.email,
+    phone: parsed.data.phone,
+    service: parsed.data.service,
+    location: parsed.data.location,
+    requested_date: parsed.data.requestedDate,
+    requested_time: parsed.data.requestedTime,
+    message: parsed.data.message,
+    client_id: client?.id ?? null,
   })
 
   redirect('/?booking=sent#booking')
