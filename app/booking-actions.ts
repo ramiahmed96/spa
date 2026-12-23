@@ -8,6 +8,7 @@ import { blockedSlots, bookingRequests, branches, services, settings } from '@/l
 import { getBranchScheduleFromRow, getSlotsForDate } from '@/lib/availability'
 import { getClientSession } from '@/lib/client-auth'
 import { sendToLaravel } from '@/lib/laravel-sync'
+import { sendAdminEmail } from '@/lib/mailer'
 import { notifyAdmin } from '@/lib/notifications'
 
 const bookingSchema = z.object({
@@ -99,6 +100,21 @@ export async function submitBookingRequest(formData: FormData) {
     requested_time: parsed.data.requestedTime,
     message: parsed.data.message,
     client_id: client?.id ?? null,
+  })
+
+  await sendAdminEmail({
+    subject: `New Spa Booking: ${parsed.data.service} (${parsed.data.location})`,
+    text: `New booking from ${parsed.data.name}\nEmail: ${parsed.data.email}\nPhone: ${parsed.data.phone}\nBranch: ${parsed.data.location}\nService: ${parsed.data.service}\nDate: ${parsed.data.requestedDate} at ${parsed.data.requestedTime}\nNotes: ${parsed.data.message || 'None'}`,
+    html: `
+      <h2>New Spa Booking Request</h2>
+      <p><strong>Guest:</strong> ${parsed.data.name}</p>
+      <p><strong>Email:</strong> ${parsed.data.email}</p>
+      <p><strong>Phone:</strong> ${parsed.data.phone}</p>
+      <p><strong>Branch:</strong> ${parsed.data.location}</p>
+      <p><strong>Service:</strong> ${parsed.data.service}</p>
+      <p><strong>Date &amp; Time:</strong> ${parsed.data.requestedDate} at ${parsed.data.requestedTime}</p>
+      <p><strong>Notes:</strong> ${parsed.data.message || 'None'}</p>
+    `,
   })
 
   redirect('/?booking=sent#booking')

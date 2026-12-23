@@ -16,6 +16,7 @@ type AdminPageKey =
   | 'media'
   | 'content'
   | 'locations'
+  | 'settings'
 
 const navItems: { key: AdminPageKey; href: string; label: string }[] = [
   { key: 'overview', href: '/admin', label: 'Overview' },
@@ -29,6 +30,7 @@ const navItems: { key: AdminPageKey; href: string; label: string }[] = [
   { key: 'media', href: '/admin/media', label: 'Photos & Gallery' },
   { key: 'content', href: '/admin/content', label: 'Copy & SEO' },
   { key: 'locations', href: '/admin/locations', label: 'Branches & Contact' },
+  { key: 'settings', href: '/admin/settings', label: 'API & SMTP Settings' },
 ]
 
 export function AdminLoginScreen({ error }: { error?: string }) {

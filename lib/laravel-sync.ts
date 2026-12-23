@@ -1,7 +1,9 @@
+import { getLaravelApiBase } from './laravel-api'
+
 export async function sendToLaravel(endpoint: string, payload: Record<string, unknown>) {
-  const baseUrl = process.env.LARAVEL_API_URL || 'https://api-spa.mr-zynqor.lat/api'
+  const baseUrl = getLaravelApiBase()
   try {
-    await fetch(`${baseUrl.replace(/\/$/, '')}${endpoint}`, {
+    await fetch(`${baseUrl}${endpoint}`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
       body: JSON.stringify(payload),

@@ -1,6 +1,16 @@
+import { eq } from 'drizzle-orm'
+import { db } from './db'
+import { settings } from './schema'
+
 const DEFAULT_LARAVEL_API = 'https://api-spa.mr-zynqor.lat/api'
 
 export function getLaravelApiBase() {
+  try {
+    const dbUrl = db.select({ value: settings.value }).from(settings).where(eq(settings.key, 'laravel_api_url')).get()?.value
+    if (dbUrl && dbUrl.trim()) return dbUrl.trim().replace(/\/$/, '')
+  } catch {
+    // fallback if DB not ready
+  }
   return (process.env.LARAVEL_API_URL || DEFAULT_LARAVEL_API).replace(/\/$/, '')
 }
 

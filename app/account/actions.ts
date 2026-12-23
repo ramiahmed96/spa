@@ -9,6 +9,7 @@ import { db } from '@/lib/db'
 import { clientLoginLogs, clients, supportTickets, ticketMessages } from '@/lib/schema'
 import { clearClientSessionCookie, getClientSession, getRequestIp, isIpBlocked, setClientSessionCookie } from '@/lib/client-auth'
 import { sendToLaravel, syncTableToLaravel } from '@/lib/laravel-sync'
+import { sendAdminEmail } from '@/lib/mailer'
 import { notifyAdmin } from '@/lib/notifications'
 
 function logClientAttempt(clientId: number | null, email: string, ipAddress: string, status: 'success' | 'failed' | 'blocked') {
@@ -235,6 +236,12 @@ export async function createSupportTicket(formData: FormData) {
     category: parsed.data.category,
     message: parsed.data.message,
     sender_name: client.name,
+  })
+
+  await sendAdminEmail({
+    subject: `New Support Ticket #${ticketId}: ${parsed.data.subject}`,
+    text: `From: ${client.name} (${client.email} · ${client.phone})\nTopic: ${parsed.data.category}\n\n${parsed.data.message}`,
+    html: `<h2>New Support Ticket #${ticketId}</h2><p><strong>Client:</strong> ${client.name} (${client.email} · ${client.phone})</p><p><strong>Topic:</strong> ${parsed.data.category}</p><p>${parsed.data.message}</p>`,
   })
 
   revalidatePath('/account')

@@ -9,6 +9,7 @@ import { revalidatePath } from 'next/cache'
 import { z } from 'zod'
 import { db } from '@/lib/db'
 import { syncTableToLaravel } from '@/lib/laravel-sync'
+import { sendAdminEmail } from '@/lib/mailer'
 import { adminNotifications, adminUsers, blockedIps, blockedSlots, bookingRequests, branches, clients, contactProfiles, galleryImages, loginAttempts, menuPrices, offers, services, settings, supportTickets, ticketMessages, visitorLogs } from '@/lib/schema'
 import { siteCopyFields, siteImageSlots } from '@/lib/site-copy'
 
@@ -63,6 +64,7 @@ function revalidateAll() {
   revalidatePath('/admin/tickets')
   revalidatePath('/admin/clients')
   revalidatePath('/admin/notifications')
+  revalidatePath('/admin/settings')
   revalidatePath('/admin/services')
   revalidatePath('/admin/media')
   revalidatePath('/admin/content')
@@ -855,4 +857,49 @@ export async function deleteClientAccount(formData: FormData) {
   await syncTableToLaravel('clients', 'delete', { id })
   revalidateAll()
   redirect('/admin/clients?saved=deleted')
+}
+
+export async function updateSystemSettings(formData: FormData) {
+  if (!(await isAdmin())) redirect('/admin')
+  const laravelApiUrl = String(formData.get('laravel_api_url') ?? '').trim().replace(/\/$/, '')
+  const notifyEmailTo = String(formData.get('notify_email_to') ?? '').trim()
+  const smtpHost = String(formData.get('smtp_host') ?? '').trim()
+  const smtpPort = String(formData.get('smtp_port') ?? '465').trim()
+  const smtpUser = String(formData.get('smtp_user') ?? '').trim()
+  const smtpPassRaw = String(formData.get('smtp_pass') ?? '').trim()
+  const smtpFromName = String(formData.get('smtp_from_name') ?? 'Renee Niuvell Spa').trim()
+  const smtpEnabled = formData.get('smtp_enabled') === 'true' ? 'true' : 'false'
+
+  const updates: Record<string, string> = {
+    laravel_api_url: laravelApiUrl || 'https://api-spa.mr-zynqor.lat/api',
+    notify_email_to: notifyEmailTo,
+    smtp_host: smtpHost || 'smtp.gmail.com',
+    smtp_port: smtpPort || '465',
+    smtp_user: smtpUser,
+    smtp_from_name: smtpFromName || 'Renee Niuvell Spa',
+    smtp_enabled: smtpEnabled,
+  }
+  if (smtpPassRaw) {
+    updates.smtp_pass = smtpPassRaw.replace(/\s+/g, '')
+  }
+
+  for (const [key, value] of Object.entries(updates)) {
+    db.insert(settings).values({ key, value }).onConflictDoUpdate({ target: settings.key, set: { value } }).run()
+  }
+  await syncTableToLaravel('settings', 'upsert_many', { items: updates })
+  revalidateAll()
+  redirect('/admin/settings?saved=1')
+}
+
+export async function sendTestEmail() {
+  if (!(await isAdmin())) redirect('/admin')
+  const res = await sendAdminEmail({
+    subject: 'Renee Niuvell Spa — Test Email Notification',
+    text: 'Your SMTP configuration is working! New booking and ticket notifications will be delivered to this email.',
+    html: '<h2>Renee Niuvell Spa</h2><p>Your SMTP configuration is working! New booking and support ticket notifications will be delivered to this email.</p>',
+  })
+  if (!res.ok) {
+    redirect(`/admin/settings?testError=${encodeURIComponent(res.error || 'Failed to send')}`)
+  }
+  redirect('/admin/settings?testSent=1')
 }
