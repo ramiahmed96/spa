@@ -7,9 +7,9 @@ const cormorant = Cormorant_Garamond({ subsets: ['latin'], variable: '--font-cor
 const dmSans = Noto_Sans_Arabic({ subsets: ['arabic', 'latin'], variable: '--font-dm-sans', weight: ['400', '500', '600', '700'], display: 'swap' })
 
 export const metadata: Metadata = {
-  title: 'Aestheticali Spa | Cairo & Philadelphia',
-  description: 'Find your feel-good at Aestheticali Spa in Cairo, Egypt or Philadelphia, USA. Explore treatments and request your appointment directly on our website.',
-  openGraph: { title: 'Aestheticali Spa | Cairo & Philadelphia', description: 'Spa treatments, rejuvenation, waxing, massage, and henna in Cairo and Philadelphia. Request your visit directly on our website.', type: 'website' },
+  title: 'Renee Niuvell Spa | Cairo & Philadelphia',
+  description: 'Find your feel-good at Renee Niuvell Spa in Cairo, Egypt or Philadelphia, USA. Explore treatments and request your appointment directly on our website.',
+  openGraph: { title: 'Renee Niuvell Spa | Cairo & Philadelphia', description: 'Spa treatments, rejuvenation, waxing, massage, and henna in Cairo and Philadelphia. Request your visit directly on our website.', type: 'website' },
   icons: { icon: '/icon.svg', apple: '/apple-icon.png' },
 }
 

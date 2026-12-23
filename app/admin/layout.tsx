@@ -1,7 +1,7 @@
 import type { Metadata } from 'next'
 
 export const metadata: Metadata = {
-  title: 'Owner Studio | Aestheticali Spa',
+  title: 'Owner Studio | Renee Niuvell Spa',
   robots: { index: false, follow: false },
 }
 

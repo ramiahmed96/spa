@@ -8,7 +8,7 @@ export type SiteCopyField = {
 }
 
 export const siteCopyFields: readonly SiteCopyField[] = [
-  { key: 'site_name', label: 'Site name', fallback: 'Aestheticali Spa', group: 'Welcome' },
+  { key: 'site_name', label: 'Site name', fallback: 'Renee Niuvell Spa', group: 'Welcome' },
   { key: 'announcement', label: 'Announcement bar', fallback: 'A little more you-time looks good on you.', group: 'Welcome' },
   { key: 'hero_kicker', label: 'Hero eyebrow', fallback: 'A LITTLE ESCAPE IN CAIRO & PHILADELPHIA', group: 'Welcome' },
   { key: 'hero_script', label: 'Hero script greeting', fallback: 'Hey, Besties.', group: 'Welcome' },
@@ -21,7 +21,7 @@ export const siteCopyFields: readonly SiteCopyField[] = [
 
   { key: 'philosophy_kicker', label: 'Our story eyebrow', fallback: 'THE HEART OF IT', group: 'Our story' },
   { key: 'philosophy_heading', label: 'Our story heading', fallback: 'Care that feels like a deep breath.', group: 'Our story' },
-  { key: 'philosophy_copy_1', label: 'Our story paragraph 1', fallback: 'Aestheticali Spa is dedicated to giving our Besties quality and luxury services. As a full-service spa, rejuvenation is the goal: a balanced, harmonious, and relaxing space where you can truly let go.', group: 'Our story', multiline: true },
+  { key: 'philosophy_copy_1', label: 'Our story paragraph 1', fallback: 'Renee Niuvell Spa is dedicated to giving our Besties quality and luxury services. As a full-service spa, rejuvenation is the goal: a balanced, harmonious, and relaxing space where you can truly let go.', group: 'Our story', multiline: true },
   { key: 'philosophy_copy_2', label: 'Our story paragraph 2', fallback: 'From spa treatments and waxing to massages and henna, we always strive to leave you feeling pleased, restored, and very much yourself.', group: 'Our story', multiline: true },
 
   { key: 'setting_kicker', label: 'Spa setting eyebrow', fallback: 'A LITTLE SPACE TO RESET', group: 'Spa setting' },
@@ -69,9 +69,9 @@ export const siteCopyFields: readonly SiteCopyField[] = [
   { key: 'closing_cta', label: 'Closing banner button', fallback: 'Request your visit', group: 'Booking & footer' },
   { key: 'footer_tagline', label: 'Footer tagline', fallback: 'A little care goes a long way.', group: 'Booking & footer' },
 
-  { key: 'seo_title', label: 'SEO page title (browser tab & Google)', fallback: 'Aestheticali Spa | Luxury Spa, Massage, Waxing & Henna in Cairo & Philadelphia', group: 'SEO & Search' },
-  { key: 'seo_description', label: 'SEO meta description (Google snippet)', fallback: 'Find your feel-good at Aestheticali Spa in Cairo, Egypt and Philadelphia, USA. Book mobile massage, waxing, facials, and henna art directly on our website.', group: 'SEO & Search', multiline: true },
-  { key: 'seo_keywords', label: 'SEO keywords (comma-separated)', fallback: 'Aestheticali Spa, spa Cairo, spa Philadelphia, mobile massage Cairo, waxing Cairo, henna art Philadelphia, esthetics', group: 'SEO & Search' },
+  { key: 'seo_title', label: 'SEO page title (browser tab & Google)', fallback: 'Renee Niuvell Spa | Luxury Spa, Massage, Waxing & Henna in Cairo & Philadelphia', group: 'SEO & Search' },
+  { key: 'seo_description', label: 'SEO meta description (Google snippet)', fallback: 'Find your feel-good at Renee Niuvell Spa in Cairo, Egypt and Philadelphia, USA. Book mobile massage, waxing, facials, and henna art directly on our website.', group: 'SEO & Search', multiline: true },
+  { key: 'seo_keywords', label: 'SEO keywords (comma-separated)', fallback: 'reneeniuvellespa, Renee Niuvell Spa, spa Cairo, spa Philadelphia, mobile massage Cairo, waxing Cairo, henna art Philadelphia, esthetics', group: 'SEO & Search' },
 ]
 
 export const siteImageSlots = [

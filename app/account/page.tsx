@@ -42,8 +42,8 @@ export default async function ClientAccountPage({
       <main className="admin-shell">
         <section className="login-card">
           <a className="brand" href="/">
-            <span className="brand-mark">A</span>
-            <span>AESTHETICALI<small>SPA · CLIENT PORTAL</small></span>
+            <span className="brand-mark">R</span>
+            <span>RENEENIUVELLESPA<small>SPA · CLIENT PORTAL</small></span>
           </a>
           <p className="eyebrow">WELCOME, BESTIE</p>
           <h1>{isRegister ? <>Create your<br /><em>account.</em></> : <>Sign in to<br /><em>your space.</em></>}</h1>
@@ -100,8 +100,8 @@ export default async function ClientAccountPage({
     <main className="admin-shell account-shell">
       <header className="admin-top">
         <a className="brand" href="/">
-          <span className="brand-mark">A</span>
-          <span>AESTHETICALI<small>SPA · CLIENT PORTAL</small></span>
+          <span className="brand-mark">R</span>
+          <span>RENEENIUVELLESPA<small>SPA · CLIENT PORTAL</small></span>
         </a>
         <div>
           <a className="button button-small button-dark" href="/#booking">Book new visit →</a>

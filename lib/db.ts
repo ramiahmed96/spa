@@ -180,7 +180,7 @@ export function migrate() {
   }
   const insertSetting = sqlite.prepare('INSERT OR IGNORE INTO settings (key, value) VALUES (?, ?)')
   const defaults: Record<string, string> = {
-    site_name: 'Aestheticali Spa',
+    site_name: 'Renee Niuvell Spa',
     gift_url: 'https://aestheticali.glossgenius.com/gift-cards', hero_title: 'Pamper & Indulge Yourself Here',
     hero_kicker: 'Hey, Besties', announcement: 'A little more you-time looks good on you.',
   }

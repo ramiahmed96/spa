@@ -35,7 +35,7 @@ export function AdminLoginScreen({ error }: { error?: string }) {
   return (
     <main className="admin-shell">
       <section className="login-card">
-        <a className="brand" href="/"><span className="brand-mark">A</span><span>AESTHETICALI<small>SPA · OWNER STUDIO</small></span></a>
+        <a className="brand" href="/"><span className="brand-mark">R</span><span>RENEENIUVELLESPA<small>SPA · OWNER STUDIO</small></span></a>
         <p className="eyebrow">A LITTLE BACKSTAGE MAGIC</p>
         <h1>Welcome back,<br /><em>Bestie.</em></h1>
         <p>Sign in to keep your spa feeling like you.</p>
@@ -71,7 +71,7 @@ export function AdminShell({
   return (
     <main className="admin-shell admin-dashboard">
       <header className="admin-top">
-        <a className="brand" href="/admin"><span className="brand-mark">A</span><span>AESTHETICALI<small>SPA · OWNER STUDIO</small></span></a>
+        <a className="brand" href="/admin"><span className="brand-mark">R</span><span>RENEENIUVELLESPA<small>SPA · OWNER STUDIO</small></span></a>
         <div>
           <AdminNotificationBell initialUnread={unreadNotifs} />
           <a className="text-link" href="/" target="_blank">View live site ↗</a>
@@ -114,7 +114,7 @@ export function AdminShell({
         </div>
       </div>
 
-      <footer className="admin-footer">AESTHETICALI SPA <span>·</span> COPYRIGHT BY <a href="https://zynqor.org/" target="_blank" rel="noreferrer">ZYNQOR</a></footer>
+      <footer className="admin-footer">RENEENIUVELLESPA <span>·</span> COPYRIGHT BY <a href="https://zynqor.org/" target="_blank" rel="noreferrer">ZYNQOR</a></footer>
     </main>
   )
 }
