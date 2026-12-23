@@ -8,7 +8,7 @@ import { z } from 'zod'
 import { db } from '@/lib/db'
 import { clientLoginLogs, clients, supportTickets, ticketMessages } from '@/lib/schema'
 import { clearClientSessionCookie, getClientSession, getRequestIp, isIpBlocked, setClientSessionCookie } from '@/lib/client-auth'
-import { sendToLaravel } from '@/lib/laravel-sync'
+import { sendToLaravel, syncTableToLaravel } from '@/lib/laravel-sync'
 import { notifyAdmin } from '@/lib/notifications'
 
 function logClientAttempt(clientId: number | null, email: string, ipAddress: string, status: 'success' | 'failed' | 'blocked') {
@@ -279,6 +279,14 @@ export async function replySupportTicket(formData: FormData) {
     title: `New reply on ticket #${ticket.id}`,
     message: `${client.name}: ${parsed.data.body.slice(0, 120)}`,
     href: '/admin/tickets',
+  })
+
+  await syncTableToLaravel('support_tickets', 'reply', {
+    ticket_id: ticket.id,
+    sender_role: 'client',
+    sender_name: client.name,
+    body: parsed.data.body,
+    status: 'open',
   })
 
   revalidatePath('/account')

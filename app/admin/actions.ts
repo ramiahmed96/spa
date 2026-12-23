@@ -8,6 +8,7 @@ import { eq } from 'drizzle-orm'
 import { revalidatePath } from 'next/cache'
 import { z } from 'zod'
 import { db } from '@/lib/db'
+import { syncTableToLaravel } from '@/lib/laravel-sync'
 import { adminNotifications, adminUsers, blockedIps, blockedSlots, bookingRequests, branches, clients, contactProfiles, galleryImages, loginAttempts, menuPrices, offers, services, settings, supportTickets, ticketMessages, visitorLogs } from '@/lib/schema'
 import { siteCopyFields, siteImageSlots } from '@/lib/site-copy'
 
@@ -140,6 +141,8 @@ export async function updateSettings(formData: FormData) {
     if (!update) continue
     db.insert(settings).values({ key: update.key, value: update.value }).onConflictDoUpdate({ target: settings.key, set: { value: update.value } }).run()
   }
+  const items = Object.fromEntries(updates.filter((u): u is { key: string; value: string } => Boolean(u)).map((u) => [u.key, u.value]))
+  await syncTableToLaravel('settings', 'upsert_many', { items })
   revalidateAll()
   redirect(safeReturnTo(formData, '/admin/content?saved=copy'))
 }
@@ -152,6 +155,7 @@ export async function updateSiteImage(formData: FormData) {
 
   if (formData.get('reset') === '1') {
     db.delete(settings).where(eq(settings.key, slot.key)).run()
+    await syncTableToLaravel('settings', 'delete', { key: slot.key })
     revalidateAll()
     redirect('/admin/media?saved=images#site-images')
   }
@@ -160,6 +164,7 @@ export async function updateSiteImage(formData: FormData) {
   if (error || !dataUrl) redirect('/admin/media?error=image#site-images')
 
   db.insert(settings).values({ key: slot.key, value: dataUrl }).onConflictDoUpdate({ target: settings.key, set: { value: dataUrl } }).run()
+  await syncTableToLaravel('settings', 'upsert_many', { items: { [slot.key]: dataUrl } })
   revalidateAll()
   redirect('/admin/media?saved=images#site-images')
 }
@@ -228,7 +233,16 @@ export async function addService(formData: FormData) {
   })
   if (!parsed.success) return
   const maxOrder = db.select({ sortOrder: services.sortOrder }).from(services).all().reduce((max, service) => Math.max(max, service.sortOrder), -1)
-  db.insert(services).values({ ...parsed.data, sortOrder: maxOrder + 1, active: true }).run()
+  const res = db.insert(services).values({ ...parsed.data, sortOrder: maxOrder + 1, active: true }).run()
+  await syncTableToLaravel('services', 'insert', {
+    id: Number(res.lastInsertRowid),
+    title: parsed.data.title,
+    description: parsed.data.description,
+    button_label: parsed.data.buttonLabel,
+    href: parsed.data.href,
+    sort_order: maxOrder + 1,
+    active: true,
+  })
   revalidateAll()
   redirect('/admin/services?saved=services#services-panel')
 }
@@ -251,6 +265,13 @@ export async function updateService(formData: FormData) {
   if (!parsed.success) return
   const { id, ...data } = parsed.data
   db.update(services).set(data).where(eq(services.id, id)).run()
+  await syncTableToLaravel('services', 'update', {
+    id,
+    title: data.title,
+    description: data.description,
+    button_label: data.buttonLabel,
+    href: data.href,
+  })
   revalidateAll()
   redirect('/admin/services?saved=services#services-panel')
 }
@@ -261,6 +282,7 @@ export async function toggleService(formData: FormData) {
   const active = formData.get('active') === 'true'
   if (!Number.isInteger(id) || id < 1) return
   db.update(services).set({ active }).where(eq(services.id, id)).run()
+  await syncTableToLaravel('services', 'update', { id, active })
   revalidateAll()
 }
 
@@ -269,6 +291,7 @@ export async function deleteService(formData: FormData) {
   const id = Number(formData.get('id'))
   if (!Number.isInteger(id) || id < 1) return
   db.delete(services).where(eq(services.id, id)).run()
+  await syncTableToLaravel('services', 'delete', { id })
   revalidateAll()
   redirect('/admin/services?saved=services#services-panel')
 }
@@ -288,7 +311,16 @@ export async function addOffer(formData: FormData) {
   })
   if (!parsed.success) return
   const maxOrder = db.select({ sortOrder: offers.sortOrder }).from(offers).all().reduce((max, offer) => Math.max(max, offer.sortOrder), -1)
-  db.insert(offers).values({ ...parsed.data, sortOrder: maxOrder + 1, active: true }).run()
+  const res = db.insert(offers).values({ ...parsed.data, sortOrder: maxOrder + 1, active: true }).run()
+  await syncTableToLaravel('offers', 'insert', {
+    id: Number(res.lastInsertRowid),
+    title: parsed.data.title,
+    description: parsed.data.description,
+    badge: parsed.data.badge ?? null,
+    href: parsed.data.href ?? null,
+    sort_order: maxOrder + 1,
+    active: true,
+  })
   revalidateAll()
   redirect('/admin/services?saved=offers#offers-panel')
 }
@@ -316,6 +348,13 @@ export async function updateOffer(formData: FormData) {
     badge: data.badge ?? null,
     href: data.href ?? null,
   }).where(eq(offers.id, id)).run()
+  await syncTableToLaravel('offers', 'update', {
+    id,
+    title: data.title,
+    description: data.description,
+    badge: data.badge ?? null,
+    href: data.href ?? null,
+  })
   revalidateAll()
   redirect('/admin/services?saved=offers#offers-panel')
 }
@@ -326,6 +365,7 @@ export async function toggleOffer(formData: FormData) {
   const active = formData.get('active') === 'true'
   if (!Number.isInteger(id) || id < 1) return
   db.update(offers).set({ active }).where(eq(offers.id, id)).run()
+  await syncTableToLaravel('offers', 'update', { id, active })
   revalidateAll()
 }
 
@@ -334,6 +374,7 @@ export async function deleteOffer(formData: FormData) {
   const id = Number(formData.get('id'))
   if (!Number.isInteger(id) || id < 1) return
   db.delete(offers).where(eq(offers.id, id)).run()
+  await syncTableToLaravel('offers', 'delete', { id })
   revalidateAll()
   redirect('/admin/services?saved=offers#offers-panel')
 }
@@ -348,7 +389,14 @@ export async function addGalleryImage(formData: FormData) {
   const { dataUrl, error } = await readUploadedImage(formData.get('image'))
   if (error || !dataUrl) redirect('/admin/media?error=image#gallery-panel')
   const maxOrder = db.select({ sortOrder: galleryImages.sortOrder }).from(galleryImages).all().reduce((max, photo) => Math.max(max, photo.sortOrder), -1)
-  db.insert(galleryImages).values({ ...parsed.data, image: dataUrl, sortOrder: maxOrder + 1 }).run()
+  const res = db.insert(galleryImages).values({ ...parsed.data, image: dataUrl, sortOrder: maxOrder + 1 }).run()
+  await syncTableToLaravel('gallery_images', 'insert', {
+    id: Number(res.lastInsertRowid),
+    title: parsed.data.title,
+    alt: parsed.data.alt,
+    image: dataUrl,
+    sort_order: maxOrder + 1,
+  })
   revalidateAll()
   redirect('/admin/media?saved=gallery#gallery-panel')
 }
@@ -367,6 +415,12 @@ export async function updateGalleryImage(formData: FormData) {
   if (error) redirect('/admin/media?error=image#gallery-panel')
 
   db.update(galleryImages).set({ ...parsed.data, ...(dataUrl ? { image: dataUrl } : {}) }).where(eq(galleryImages.id, id)).run()
+  await syncTableToLaravel('gallery_images', 'update', {
+    id,
+    title: parsed.data.title,
+    alt: parsed.data.alt,
+    ...(dataUrl ? { image: dataUrl } : {}),
+  })
   revalidateAll()
   redirect('/admin/media?saved=gallery#gallery-panel')
 }
@@ -376,6 +430,7 @@ export async function deleteGalleryImage(formData: FormData) {
   const id = Number(formData.get('id'))
   if (!Number.isInteger(id) || id < 1) return
   db.delete(galleryImages).where(eq(galleryImages.id, id)).run()
+  await syncTableToLaravel('gallery_images', 'delete', { id })
   revalidateAll()
   redirect('/admin/media?saved=gallery#gallery-panel')
 }
@@ -401,7 +456,7 @@ export async function addMenuPrice(formData: FormData) {
   })
   if (!parsed.success) return
   const maxOrder = db.select({ sortOrder: menuPrices.sortOrder }).from(menuPrices).all().reduce((max, item) => Math.max(max, item.sortOrder), -1)
-  db.insert(menuPrices).values({
+  const res = db.insert(menuPrices).values({
     groupKey: parsed.data.groupKey,
     name: parsed.data.name,
     nameArabic: parsed.data.nameArabic,
@@ -411,6 +466,17 @@ export async function addMenuPrice(formData: FormData) {
     priceUsd: parsed.data.priceUsd,
     sortOrder: maxOrder + 1,
   }).run()
+  await syncTableToLaravel('menu_prices', 'insert', {
+    id: Number(res.lastInsertRowid),
+    group_key: parsed.data.groupKey,
+    name: parsed.data.name,
+    name_arabic: parsed.data.nameArabic,
+    duration: parsed.data.duration ?? null,
+    duration_arabic: parsed.data.durationArabic ?? null,
+    price: parsed.data.price,
+    price_usd: parsed.data.priceUsd,
+    sort_order: maxOrder + 1,
+  })
   revalidateAll()
   redirect('/admin/services?priceSaved=1#price-management')
 }
@@ -444,6 +510,15 @@ export async function updateMenuPrice(formData: FormData) {
     priceUsd: parsed.data.priceUsd,
   }).where(eq(menuPrices.id, parsed.data.id)).run()
   if (!result.changes) return
+  await syncTableToLaravel('menu_prices', 'update', {
+    id: parsed.data.id,
+    name: parsed.data.name,
+    name_arabic: parsed.data.nameArabic,
+    duration: parsed.data.duration ?? null,
+    duration_arabic: parsed.data.durationArabic ?? null,
+    price: parsed.data.price,
+    price_usd: parsed.data.priceUsd,
+  })
   revalidateAll()
   redirect('/admin/services?priceSaved=1#price-management')
 }
@@ -452,7 +527,9 @@ export async function updateExchangeRate(formData: FormData) {
   if (!(await isAdmin())) redirect('/admin')
   const rate = Number(formData.get('egpPerUsd'))
   if (!Number.isFinite(rate) || rate < 1 || rate > 500) return
-  db.insert(settings).values({ key: 'egp_per_usd', value: String(Math.round(rate * 100) / 100) }).onConflictDoUpdate({ target: settings.key, set: { value: String(Math.round(rate * 100) / 100) } }).run()
+  const rateStr = String(Math.round(rate * 100) / 100)
+  db.insert(settings).values({ key: 'egp_per_usd', value: rateStr }).onConflictDoUpdate({ target: settings.key, set: { value: rateStr } }).run()
+  await syncTableToLaravel('settings', 'upsert_many', { items: { egp_per_usd: rateStr } })
   revalidateAll()
   redirect('/admin/services?priceSaved=1#price-management')
 }
@@ -462,6 +539,7 @@ export async function deleteMenuPrice(formData: FormData) {
   const id = Number(formData.get('id'))
   if (!Number.isInteger(id) || id < 1) return
   db.delete(menuPrices).where(eq(menuPrices.id, id)).run()
+  await syncTableToLaravel('menu_prices', 'delete', { id })
   revalidateAll()
   redirect('/admin/services?priceSaved=1#price-management')
 }
@@ -472,6 +550,7 @@ export async function updateBookingStatus(formData: FormData) {
   const status = formData.get('status')
   if (!Number.isInteger(id) || id < 1 || !['new', 'contacted', 'confirmed', 'closed'].includes(String(status))) return
   db.update(bookingRequests).set({ status: String(status) }).where(eq(bookingRequests.id, id)).run()
+  await syncTableToLaravel('booking_requests', 'update', { id, status: String(status) })
   revalidateAll()
   redirect(safeReturnTo(formData, '/admin/bookings'))
 }
@@ -481,6 +560,7 @@ export async function deleteBookingRequest(formData: FormData) {
   const id = Number(formData.get('id'))
   if (!Number.isInteger(id) || id < 1) return
   db.delete(bookingRequests).where(eq(bookingRequests.id, id)).run()
+  await syncTableToLaravel('booking_requests', 'delete', { id })
   revalidateAll()
   redirect(safeReturnTo(formData, '/admin/bookings?saved=deleted'))
 }
@@ -491,6 +571,7 @@ export async function toggleBranch(formData: FormData) {
   const open = formData.get('open') === 'true'
   if (!Number.isInteger(id) || id < 1) return
   db.update(branches).set({ isOpen: open }).where(eq(branches.id, id)).run()
+  await syncTableToLaravel('branches', 'update', { id, is_open: open })
   revalidateAll()
   redirect(safeReturnTo(formData, '/admin/locations?saved=branch#branches-panel'))
 }
@@ -542,6 +623,15 @@ export async function addBranch(formData: FormData) {
     isOpen: true,
     sortOrder: maxOrder + 1,
   }).run()
+  await syncTableToLaravel('branches', 'insert', {
+    name: parsed.data.name,
+    city: parsed.data.city,
+    city_arabic: parsed.data.cityArabic,
+    region: parsed.data.region,
+    region_arabic: parsed.data.regionArabic,
+    address: parsed.data.address,
+    phone: parsed.data.phone,
+  })
   revalidateAll()
   redirect('/admin/locations?saved=branch#branches-panel')
 }
@@ -579,6 +669,18 @@ export async function updateBranch(formData: FormData) {
     ...data,
     ...(dataUrl ? { image: dataUrl } : {}),
   }).where(eq(branches.id, id)).run()
+  await syncTableToLaravel('branches', 'update', {
+    id,
+    name: data.name,
+    city: data.city,
+    city_arabic: data.cityArabic,
+    region: data.region,
+    region_arabic: data.regionArabic,
+    address: data.address,
+    phone: data.phone,
+    closed_note: data.closedNote,
+    ...(dataUrl ? { image: dataUrl } : {}),
+  })
   revalidateAll()
   redirect('/admin/locations?saved=branch#branches-panel')
 }
@@ -588,6 +690,7 @@ export async function deleteBranch(formData: FormData) {
   const id = Number(formData.get('id'))
   if (!Number.isInteger(id) || id < 1) return
   db.delete(branches).where(eq(branches.id, id)).run()
+  await syncTableToLaravel('branches', 'delete', { id })
   revalidateAll()
   redirect('/admin/locations?saved=branch#branches-panel')
 }
@@ -605,9 +708,17 @@ export async function updateAvailabilitySchedule(formData: FormData) {
     const end = String(formData.get(`end_${branch.id}`) ?? branch.availEnd)
     if (!hhmm.test(start) || !hhmm.test(end)) continue
     db.update(branches).set({ availDays: days, availStart: start, availEnd: end }).where(eq(branches.id, branch.id)).run()
+    await syncTableToLaravel('branches', 'update', {
+      id: branch.id,
+      name: branch.name,
+      avail_days: days,
+      avail_start: start,
+      avail_end: end,
+    })
   }
 
   db.insert(settings).values({ key: 'avail_slot_minutes', value: slotMinutes }).onConflictDoUpdate({ target: settings.key, set: { value: slotMinutes } }).run()
+  await syncTableToLaravel('settings', 'upsert_many', { items: { avail_slot_minutes: slotMinutes } })
   revalidateAll()
   redirect('/admin/availability?saved=schedule')
 }
@@ -626,7 +737,14 @@ export async function addBlockedSlot(formData: FormData) {
     reason: formData.get('reason') ?? '',
   })
   if (!parsed.success) return
-  db.insert(blockedSlots).values(parsed.data).run()
+  const res = db.insert(blockedSlots).values(parsed.data).run()
+  await syncTableToLaravel('blocked_slots', 'insert', {
+    id: Number(res.lastInsertRowid),
+    location: parsed.data.location,
+    date: parsed.data.date,
+    time_slot: parsed.data.timeSlot,
+    reason: parsed.data.reason,
+  })
   revalidateAll()
   redirect('/admin/availability?saved=blocked')
 }
@@ -636,6 +754,7 @@ export async function deleteBlockedSlot(formData: FormData) {
   const id = Number(formData.get('id'))
   if (!Number.isInteger(id) || id < 1) return
   db.delete(blockedSlots).where(eq(blockedSlots.id, id)).run()
+  await syncTableToLaravel('blocked_slots', 'delete', { id })
   revalidateAll()
   redirect('/admin/availability?saved=blocked')
 }
@@ -643,6 +762,7 @@ export async function deleteBlockedSlot(formData: FormData) {
 export async function clearVisitorLogs() {
   if (!(await isAdmin())) redirect('/admin')
   db.delete(visitorLogs).run()
+  await syncTableToLaravel('visitor_logs', 'clear')
   revalidateAll()
   redirect('/admin/visitors?saved=cleared')
 }
@@ -661,6 +781,13 @@ export async function replyTicketAdmin(formData: FormData) {
     createdAt: now,
   }).run()
   db.update(supportTickets).set({ status: 'answered', updatedAt: now }).where(eq(supportTickets.id, ticketId)).run()
+  await syncTableToLaravel('support_tickets', 'reply', {
+    ticket_id: ticketId,
+    sender_role: 'owner',
+    sender_name: 'Owner',
+    body,
+    status: 'answered',
+  })
   revalidateAll()
   redirect('/admin/tickets?saved=reply')
 }
@@ -671,6 +798,7 @@ export async function updateTicketStatusAdmin(formData: FormData) {
   const status = String(formData.get('status') ?? '')
   if (!Number.isInteger(ticketId) || ticketId < 1 || !['open', 'answered', 'closed'].includes(status)) return
   db.update(supportTickets).set({ status, updatedAt: new Date().toISOString() }).where(eq(supportTickets.id, ticketId)).run()
+  await syncTableToLaravel('support_tickets', 'status', { ticket_id: ticketId, status })
   revalidateAll()
   redirect('/admin/tickets?saved=status')
 }
@@ -688,6 +816,7 @@ export async function blockIpAddress(formData: FormData) {
     target: blockedIps.ipAddress,
     set: { reason },
   }).run()
+  await syncTableToLaravel('blocked_ips', 'upsert', { ip_address: ipAddress, reason })
   revalidateAll()
   redirect('/admin/tickets?saved=blocked#ip-security')
 }
@@ -697,6 +826,7 @@ export async function unblockIpAddress(formData: FormData) {
   const id = Number(formData.get('id'))
   if (!Number.isInteger(id) || id < 1) return
   db.delete(blockedIps).where(eq(blockedIps.id, id)).run()
+  await syncTableToLaravel('blocked_ips', 'delete', { id })
   revalidateAll()
   redirect('/admin/tickets?saved=unblocked#ip-security')
 }
@@ -722,6 +852,7 @@ export async function deleteClientAccount(formData: FormData) {
   const id = Number(formData.get('id'))
   if (!Number.isInteger(id) || id < 1) return
   db.delete(clients).where(eq(clients.id, id)).run()
+  await syncTableToLaravel('clients', 'delete', { id })
   revalidateAll()
   redirect('/admin/clients?saved=deleted')
 }

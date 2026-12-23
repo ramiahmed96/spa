@@ -11,3 +11,7 @@ export async function sendToLaravel(endpoint: string, payload: Record<string, un
     // Non-blocking sync: local SQLite remains primary if Laravel API is unreachable
   }
 }
+
+export async function syncTableToLaravel(table: string, action: string, data: Record<string, unknown> = {}) {
+  await sendToLaravel('/sync', { table, action, data })
+}
