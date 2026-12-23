@@ -2,6 +2,9 @@
 const nextConfig = {
   images: { unoptimized: true },
   serverExternalPackages: ['better-sqlite3'],
+  outputFileTracingIncludes: {
+    '/**/*': ['./node_modules/better-sqlite3/**/*', './node_modules/.pnpm/better-sqlite3*/**/*'],
+  },
   experimental: { serverActions: { bodySizeLimit: '20mb' } },
   async headers() {
     return [{
