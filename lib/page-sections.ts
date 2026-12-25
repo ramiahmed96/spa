@@ -1,0 +1,17 @@
+export const PAGE_SECTION_TOGGLES = [
+  { key: 'show_announcement', label: 'Announcement Bar', description: 'Top bar with announcement text and branch phone numbers' },
+  { key: 'show_hero', label: 'Hero Video Banner', description: 'Full-bleed opening video, headline, and CTA buttons' },
+  { key: 'show_marquee', label: 'Marquee Ticker', description: 'Scrolling words banner below the hero' },
+  { key: 'show_philosophy', label: '01 / Our Philosophy', description: 'Brand story and philosophy section (#philosophy)' },
+  { key: 'show_setting', label: 'Sanctuary Video Section', description: 'Conservatory video and "Leave the world outside" section' },
+  { key: 'show_services', label: '02 / Signature Services', description: 'Services cards grid (#services)' },
+  { key: 'show_pricing', label: 'Menu & Pricing', description: 'Massage & Waxing price list with EGP/USD toggle (#pricing)' },
+  { key: 'show_products', label: '03 / Botanical Skincare Shop', description: 'Products grid, category filters, and Add to Bag (#products)' },
+  { key: 'show_treats', label: '04 / Little Treats & Offers', description: 'Gift cards, subscriptions, and special offers (#treats)' },
+  { key: 'show_gallery', label: '05 / Inside the Spa Gallery', description: 'Photo gallery grid (#gallery)' },
+  { key: 'show_instagram', label: 'Studio & Social Feature', description: 'Dark green studio video and Instagram/Facebook/TikTok links' },
+  { key: 'show_locations', label: '06 / Our Locations', description: 'Cairo & Philadelphia branch cards (#locations)' },
+  { key: 'show_closing', label: 'Closing CTA Banner', description: 'Bottom full-width call-to-action banner with background video' },
+  { key: 'show_footer', label: 'Footer', description: 'Bottom contact links, addresses, and copyright' },
+  { key: 'show_floating_whatsapp', label: 'Floating WhatsApp Button', description: 'Fixed WhatsApp chat pill in the bottom corner' },
+] as const

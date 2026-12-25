@@ -2,7 +2,10 @@
 
 import { useMemo, useState } from 'react'
 import {
+  getBranchTimezone,
+  getCurrentMinutesInTimezone,
   getSlotsForDate,
+  getTodayInTimezone,
   isDateOpenForBranch,
   type BlockedSlot,
   type BookedSlot,
@@ -23,6 +26,17 @@ type ServiceOption = {
   title: string
 }
 
+type TreatmentOption = {
+  id: number
+  groupKey: string
+  name: string
+  nameArabic?: string | null
+  duration?: string | null
+  durationArabic?: string | null
+  price: number
+  priceUsd: number
+}
+
 const weekdayLabelsEn = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
 const weekdayLabelsAr = ['أحد', 'إثنين', 'ثلاثاء', 'أربعاء', 'خميس', 'جمعة', 'سبت']
 
@@ -39,6 +53,7 @@ export function BookingCalendar({
   isArabic,
   openLocations,
   services,
+  menuPrices = [],
   schedules,
   bookedSlots,
   blockedSlots,
@@ -47,10 +62,12 @@ export function BookingCalendar({
   defaultClient,
   todayStr,
   feedback,
+  bookingCode,
 }: {
   isArabic: boolean
   openLocations: OpenLocation[]
   services: ServiceOption[]
+  menuPrices?: TreatmentOption[]
   schedules: Record<string, BranchSchedule>
   bookedSlots: BookedSlot[]
   blockedSlots: BlockedSlot[]
@@ -59,36 +76,67 @@ export function BookingCalendar({
   defaultClient?: { name: string; email: string; phone: string } | null
   todayStr: string
   feedback?: string
+  bookingCode?: string
 }) {
   const [location, setLocation] = useState(defaultLocation || openLocations[0]?.value || '')
-  const [todayYear, todayMonth] = todayStr.split('-').map(Number)
+  const branchTimezone = getBranchTimezone(location)
+  const branchTodayStr = getTodayInTimezone(branchTimezone) || todayStr
+  const branchNowMinutes = getCurrentMinutesInTimezone(branchTimezone)
+  const [todayYear, todayMonth] = branchTodayStr.split('-').map(Number)
   const [viewYear, setViewYear] = useState(todayYear)
   const [viewMonth, setViewMonth] = useState(todayMonth - 1)
 
   const schedule = schedules[location] ?? { days: [0, 1, 2, 3, 4, 5, 6], start: '10:00', end: '18:00', slotMinutes: 60 }
 
-  // Find first open date starting from today
+  // Find first open date starting from branch today
   const firstOpenDate = useMemo(() => {
-    const start = new Date(`${todayStr}T12:00:00Z`)
+    const start = new Date(`${branchTodayStr}T12:00:00Z`)
     for (let i = 0; i < 60; i++) {
       const candidate = new Date(start.getTime() + i * 86400000)
       const str = candidate.toISOString().slice(0, 10)
-      const slots = getSlotsForDate(str, location, schedule, bookedSlots, blockedSlots, todayStr, isArabic)
+      const mins = str === branchTodayStr ? branchNowMinutes : undefined
+      const slots = getSlotsForDate(str, location, schedule, bookedSlots, blockedSlots, branchTodayStr, isArabic, mins)
       if (slots.some((s) => s.status === 'free')) return str
     }
-    return todayStr
-  }, [todayStr, location, schedule, bookedSlots, blockedSlots, isArabic])
+    return branchTodayStr
+  }, [branchTodayStr, branchNowMinutes, location, schedule, bookedSlots, blockedSlots, isArabic])
 
   const [selectedDate, setSelectedDate] = useState(firstOpenDate)
   const [selectedTime, setSelectedTime] = useState('')
+  const [copiedCode, setCopiedCode] = useState(false)
+  const [selectedTreatments, setSelectedTreatments] = useState<string[]>([])
 
-  const effectiveDate = isDateOpenForBranch(selectedDate, location, schedule, blockedSlots, todayStr)
+  const toggleTreatment = (label: string) => {
+    setSelectedTreatments((prev) =>
+      prev.includes(label) ? prev.filter((item) => item !== label) : [...prev, label]
+    )
+  }
+
+  const allServiceTitles = useMemo(() => {
+    const base = services.map((s) => s.title)
+    for (const extra of ['Massage', 'Waxing']) {
+      if (!base.includes(extra)) base.push(extra)
+    }
+    return base
+  }, [services])
+
+  const effectiveDate = isDateOpenForBranch(selectedDate, location, schedule, blockedSlots, branchTodayStr)
     ? selectedDate
     : firstOpenDate
 
   const slotsForSelectedDate = useMemo(
-    () => getSlotsForDate(effectiveDate, location, schedule, bookedSlots, blockedSlots, todayStr, isArabic),
-    [effectiveDate, location, schedule, bookedSlots, blockedSlots, todayStr, isArabic]
+    () =>
+      getSlotsForDate(
+        effectiveDate,
+        location,
+        schedule,
+        bookedSlots,
+        blockedSlots,
+        branchTodayStr,
+        isArabic,
+        effectiveDate === branchTodayStr ? branchNowMinutes : undefined
+      ),
+    [effectiveDate, location, schedule, bookedSlots, blockedSlots, branchTodayStr, isArabic, branchNowMinutes]
   )
 
   const activeTime = slotsForSelectedDate.some((s) => s.time === selectedTime && s.status === 'free')
@@ -130,9 +178,47 @@ export function BookingCalendar({
   return (
     <>
       {feedback === 'sent' && (
-        <p className="booking-feedback" role="status">
-          {isArabic ? 'تم استلام طلبكِ وحجز الموعد بنجاح. سنتواصل معكِ قريباً.' : 'Your booking is saved! We’ll contact you soon to confirm the details.'}
-        </p>
+        <div className="booking-feedback" role="status" style={{ display: 'grid', gap: 10 }}>
+          <strong>
+            {isArabic
+              ? 'تم استلام وحفظ حجزكِ بنجاح!'
+              : 'Your booking is saved! Copy your booking number to check details anytime:'}
+          </strong>
+          {bookingCode && (
+            <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 10 }}>
+              <code
+                style={{
+                  padding: '8px 14px',
+                  borderRadius: 10,
+                  background: 'var(--paper)',
+                  border: '1px solid var(--border)',
+                  fontSize: 16,
+                  fontWeight: 700,
+                  letterSpacing: '.06em',
+                }}
+              >
+                {bookingCode}
+              </code>
+              <button
+                type="button"
+                className="button button-small button-dark"
+                onClick={() => {
+                  navigator.clipboard?.writeText(bookingCode)
+                  setCopiedCode(true)
+                  setTimeout(() => setCopiedCode(false), 2000)
+                }}
+              >
+                {copiedCode ? (isArabic ? 'تم النسخ ✓' : 'Copied ✓') : isArabic ? 'نسخ الرقم' : 'Copy number'}
+              </button>
+              <a
+                href={`/booking?lookup=${encodeURIComponent(bookingCode)}#check-booking`}
+                className="button button-small button-outline"
+              >
+                {isArabic ? 'عرض تفاصيل الحجز ↓' : 'View booking details ↓'}
+              </a>
+            </div>
+          )}
+        </div>
       )}
       {feedback === 'taken' && (
         <p className="booking-feedback booking-feedback-error" role="alert">
@@ -186,15 +272,58 @@ export function BookingCalendar({
             </select>
           </label>
           <label className="booking-message">
-            {isArabic ? 'الخدمة' : 'Service'}
+            {isArabic ? 'الخدمة الرئيسية' : 'Service'}
             <select name="service" required defaultValue={defaultService}>
               <option value="" disabled>{isArabic ? 'اختاري خدمة' : 'Choose a service'}</option>
-              {services.map((service) => (
-                <option key={service.id} value={service.title}>{service.title}</option>
+              {allServiceTitles.map((title) => (
+                <option key={title} value={title}>{title}</option>
               ))}
             </select>
           </label>
         </div>
+
+        {menuPrices.length > 0 && (
+          <div className="booking-treatments-box">
+            <span className="booking-cal-label">
+              {isArabic ? 'اختاري العلاجات التي ترغبين بها (اختياري)' : 'What would you like to do? (select one or more)'}
+            </span>
+            <div className="booking-treatments-groups">
+              {(['massage', 'waxing'] as const).map((group) => {
+                const items = menuPrices.filter((p) => p.groupKey === group)
+                if (!items.length) return null
+                return (
+                  <div key={group} className="booking-treatment-group">
+                    <strong>{group === 'massage' ? (isArabic ? 'المساج' : 'Massage') : isArabic ? 'الواكس' : 'Waxing'}</strong>
+                    <div className="booking-treatment-pills">
+                      {items.map((item) => {
+                        const title = isArabic && item.nameArabic ? item.nameArabic : item.name
+                        const dur = isArabic && item.durationArabic ? item.durationArabic : item.duration
+                        const valueLabel = `${item.name}${item.duration ? ` (${item.duration})` : ''}`
+                        const checked = selectedTreatments.includes(valueLabel)
+                        const isUsa = /philadelphia|usa|united states/i.test(location)
+                        const priceText = isUsa ? `$${item.priceUsd}` : `EGP ${item.price}`
+                        return (
+                          <label key={item.id} className={`booking-treatment-pill ${checked ? 'is-selected' : ''}`}>
+                            <input
+                              type="checkbox"
+                              name="treatments"
+                              value={valueLabel}
+                              checked={checked}
+                              onChange={() => toggleTreatment(valueLabel)}
+                            />
+                            <span>
+                              {title} {dur ? `· ${dur}` : ''} <b>{priceText}</b>
+                            </span>
+                          </label>
+                        )
+                      })}
+                    </div>
+                  </div>
+                )
+              })}
+            </div>
+          </div>
+        )}
 
         <div className="booking-calendar-box">
           <div className="booking-cal-header">
@@ -217,8 +346,19 @@ export function BookingCalendar({
             {Array.from({ length: daysInMonth }).map((_, idx) => {
               const day = idx + 1
               const dateStr = `${viewYear}-${pad2(viewMonth + 1)}-${pad2(day)}`
-              const open = isDateOpenForBranch(dateStr, location, schedule, blockedSlots, todayStr)
-              const daySlots = open ? getSlotsForDate(dateStr, location, schedule, bookedSlots, blockedSlots, todayStr, isArabic) : []
+              const open = isDateOpenForBranch(dateStr, location, schedule, blockedSlots, branchTodayStr)
+              const daySlots = open
+                ? getSlotsForDate(
+                    dateStr,
+                    location,
+                    schedule,
+                    bookedSlots,
+                    blockedSlots,
+                    branchTodayStr,
+                    isArabic,
+                    dateStr === branchTodayStr ? branchNowMinutes : undefined
+                  )
+                : []
               const hasFree = daySlots.some((s) => s.status === 'free')
               const isSelected = dateStr === effectiveDate
               return (

@@ -1,16 +1,17 @@
 import { getLaravelApiBase } from './laravel-api'
 
-export type LaravelWriteResult = {
+export type LaravelWriteResult<T = unknown> = {
   ok: boolean
   status: number
+  data?: T
   error?: string
 }
 
-export async function sendToLaravel(
+export async function sendToLaravel<T = unknown>(
   endpoint: string,
   payload: Record<string, unknown>,
   useAdminToken = false
-): Promise<LaravelWriteResult> {
+): Promise<LaravelWriteResult<T>> {
   const baseUrl = getLaravelApiBase()
   const token = process.env.LARAVEL_API_TOKEN || ''
   try {
@@ -24,10 +25,15 @@ export async function sendToLaravel(
       body: JSON.stringify(payload),
       signal: AbortSignal.timeout(5000),
     })
+    const parsed = await res.json().catch(() => null)
     if (!res.ok) {
-      return { ok: false, status: res.status, error: `HTTP ${res.status}` }
+      const msg =
+        parsed && typeof parsed === 'object' && 'message' in parsed && typeof parsed.message === 'string'
+          ? parsed.message
+          : `HTTP ${res.status}`
+      return { ok: false, status: res.status, error: msg }
     }
-    return { ok: true, status: res.status }
+    return { ok: true, status: res.status, data: (parsed as T) ?? undefined }
   } catch (err) {
     return { ok: false, status: 0, error: err instanceof Error ? err.message : 'Network error' }
   }

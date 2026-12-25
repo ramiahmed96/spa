@@ -3,6 +3,7 @@ import { db } from '@/lib/db'
 import { bookingRequests, supportTickets, ticketMessages } from '@/lib/schema'
 import { getClientSession } from '@/lib/client-auth'
 import { formatSlotLabel } from '@/lib/availability'
+import { laravelApi } from '@/lib/laravel-api'
 import { changeClientPassword, createSupportTicket, loginClient, logoutClient, registerClient, replySupportTicket, updateClientProfile } from './actions'
 
 export const dynamic = 'force-dynamic'
@@ -95,6 +96,7 @@ export default async function ClientAccountPage({
     .all()
 
   const allMessages = db.select().from(ticketMessages).all()
+  const myOrders = (await laravelApi.getClientOrders(client.id, client.email)) ?? []
 
   return (
     <main className="admin-shell account-shell">
@@ -104,7 +106,7 @@ export default async function ClientAccountPage({
           <span>RENEENIUVELLESPA<small>SPA · CLIENT PORTAL</small></span>
         </a>
         <div>
-          <a className="button button-small button-dark" href="/#booking">Book new visit →</a>
+          <a className="button button-small button-dark" href="/booking">Book new visit →</a>
           <a className="text-link" href="/">Back to spa</a>
           <form action={logoutClient}><button className="button button-outline button-small" type="submit">Sign out</button></form>
         </div>
@@ -141,7 +143,7 @@ export default async function ClientAccountPage({
             <div><p className="eyebrow">BOOKING TRACKER</p><h2>Your appointments</h2></div>
             <span className="count-pill">{myBookings.length} bookings</span>
           </div>
-          <p>Live status of your spa bookings. <a href="/#booking" style={{ textDecoration: 'underline' }}>Book another visit →</a></p>
+          <p>Live status of your spa bookings. <a href="/booking" style={{ textDecoration: 'underline' }}>Book another visit →</a></p>
 
           {myBookings.length ? (
             <div className="crud-list">
@@ -172,7 +174,64 @@ export default async function ClientAccountPage({
               })}
             </div>
           ) : (
-            <p className="booking-empty">No bookings yet. <a href="/#booking" style={{ textDecoration: 'underline' }}>Book your first visit →</a></p>
+            <p className="booking-empty">No bookings yet. <a href="/booking" style={{ textDecoration: 'underline' }}>Book your first visit →</a></p>
+          )}
+        </section>
+
+        <section className="admin-panel" id="my-orders">
+          <div className="panel-title">
+            <div><p className="eyebrow">SKINCARE ORDERS</p><h2>Your product orders</h2></div>
+            <span className="count-pill">{myOrders.length} orders</span>
+          </div>
+          <p>
+            Track your apothecary orders or look up any order on the{' '}
+            <a href="/track-order" style={{ textDecoration: 'underline' }}>Order Tracker →</a>
+          </p>
+
+          {myOrders.length ? (
+            <div className="crud-list">
+              {myOrders.map((order) => {
+                const fmt = (amt: number) =>
+                  order.currency === 'USD' ? `$${amt.toLocaleString()}` : `${amt.toLocaleString()} EGP`
+                const orderStep =
+                  order.status === 'completed' ? 4 : order.status === 'shipped' ? 3 : order.status === 'confirmed' ? 2 : order.status === 'cancelled' ? 0 : 1
+                return (
+                  <div className="crud-card" key={order.id}>
+                    <div className="crud-card-head">
+                      <div>
+                        <strong>{order.order_number}</strong>
+                        <span style={{ display: 'block', fontSize: 12, color: 'var(--muted)' }}>
+                          {fmt(order.total_amount)} · {order.items?.length ?? 0} item(s)
+                        </span>
+                      </div>
+                      <span className="status-pill">{order.status.toUpperCase()}</span>
+                    </div>
+                    {order.status !== 'cancelled' && (
+                      <div className="tracker-steps" aria-label="Order progress" style={{ marginBottom: 10 }}>
+                        <span className={orderStep >= 1 ? 'tracker-step-done' : ''}>1. Received</span>
+                        <span className={orderStep >= 2 ? 'tracker-step-done' : ''}>2. Confirmed</span>
+                        <span className={orderStep >= 3 ? 'tracker-step-done' : ''}>3. Shipped</span>
+                        <span className={orderStep >= 4 ? 'tracker-step-done' : ''}>4. Delivered</span>
+                      </div>
+                    )}
+                    {order.items && order.items.length > 0 && (
+                      <ul style={{ margin: '6px 0 10px', paddingLeft: 18, fontSize: 12.5 }}>
+                        {order.items.map((item) => (
+                          <li key={item.id}>
+                            {item.product_name} × {item.quantity} ({fmt(item.subtotal)})
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                    <a className="button button-small button-outline" href={`/track-order?order=${encodeURIComponent(order.order_number)}`}>
+                      Track Order &amp; Details →
+                    </a>
+                  </div>
+                )
+              })}
+            </div>
+          ) : (
+            <p className="booking-empty">No product orders yet. <a href="/#products" style={{ textDecoration: 'underline' }}>Explore Skincare →</a></p>
           )}
         </section>
 

@@ -25,6 +25,42 @@ export type TimeSlotStatus = {
   status: 'free' | 'booked' | 'blocked'
 }
 
+export function getBranchTimezone(location: string): string {
+  if (/philadelphia|usa|united states|america|pa\b|أمريكا|فيلادلفيا/i.test(location)) {
+    return 'America/New_York'
+  }
+  return 'Africa/Cairo'
+}
+
+export function getTodayInTimezone(timeZone: string): string {
+  try {
+    return new Intl.DateTimeFormat('en-CA', {
+      timeZone,
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+    }).format(new Date())
+  } catch {
+    return new Date().toISOString().slice(0, 10)
+  }
+}
+
+export function getCurrentMinutesInTimezone(timeZone: string): number {
+  try {
+    const parts = new Intl.DateTimeFormat('en-GB', {
+      timeZone,
+      hour: '2-digit',
+      minute: '2-digit',
+      hour12: false,
+    }).formatToParts(new Date())
+    const hour = Number(parts.find((p) => p.type === 'hour')?.value ?? '0') % 24
+    const minute = Number(parts.find((p) => p.type === 'minute')?.value ?? '0')
+    return hour * 60 + minute
+  } catch {
+    return 0
+  }
+}
+
 export function getBranchScheduleFromRow(
   branch: { availDays: string; availStart: string; availEnd: string },
   slotMinutesRaw: number
@@ -103,13 +139,20 @@ export function getSlotsForDate(
   booked: BookedSlot[],
   blocked: BlockedSlot[],
   todayStr: string,
-  isArabic = false
+  isArabic = false,
+  currentMinutesInBranch?: number
 ): TimeSlotStatus[] {
   if (!isDateOpenForBranch(dateStr, location, schedule, blocked, todayStr)) return []
   const baseSlots = generateTimeSlots(schedule.start, schedule.end, schedule.slotMinutes, isArabic)
   return baseSlots.map(({ time, label }) => {
+    const isPastToday =
+      dateStr === todayStr &&
+      typeof currentMinutesInBranch === 'number' &&
+      toMinutes(time) <= currentMinutesInBranch
     const isBooked = booked.some((b) => b.location === location && b.requestedDate === dateStr && b.requestedTime === time)
-    const isBlocked = blocked.some((b) => b.location === location && b.date === dateStr && b.timeSlot === time)
+    const isBlocked =
+      isPastToday ||
+      blocked.some((b) => b.location === location && b.date === dateStr && b.timeSlot === time)
     return {
       time,
       label,

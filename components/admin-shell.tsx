@@ -13,8 +13,13 @@ type AdminPageKey =
   | 'clients'
   | 'visitors'
   | 'services'
+  | 'pricing'
+  | 'products'
+  | 'orders'
+  | 'categories'
   | 'media'
   | 'content'
+  | 'controll-pages'
   | 'locations'
   | 'settings'
 
@@ -26,9 +31,14 @@ const navItems: { key: AdminPageKey; href: string; label: string }[] = [
   { key: 'clients', href: '/admin/clients', label: 'Clients' },
   { key: 'tickets', href: '/admin/tickets', label: 'Tickets & Security' },
   { key: 'visitors', href: '/admin/visitors', label: 'Visitors & Charts' },
-  { key: 'services', href: '/admin/services', label: 'Services & Pricing' },
+  { key: 'services', href: '/admin/services', label: 'Services & Offers' },
+  { key: 'pricing', href: '/admin/pricing', label: 'Pricing' },
+  { key: 'products', href: '/admin/products', label: 'Products' },
+  { key: 'orders', href: '/admin/orders', label: 'Orders' },
+  { key: 'categories', href: '/admin/categories', label: 'Categories' },
   { key: 'media', href: '/admin/media', label: 'Photos & Gallery' },
   { key: 'content', href: '/admin/content', label: 'Copy & SEO' },
+  { key: 'controll-pages', href: '/admin/controll-pages', label: 'Control Pages' },
   { key: 'locations', href: '/admin/locations', label: 'Branches & Contact' },
   { key: 'settings', href: '/admin/settings', label: 'API & SMTP Settings' },
 ]

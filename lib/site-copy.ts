@@ -72,6 +72,11 @@ export const siteCopyFields: readonly SiteCopyField[] = [
   { key: 'seo_title', label: 'SEO page title (browser tab & Google)', fallback: 'Renee Niuvell Spa | Luxury Spa, Massage, Waxing & Henna in Cairo & Philadelphia', group: 'SEO & Search' },
   { key: 'seo_description', label: 'SEO meta description (Google snippet)', fallback: 'Find your feel-good at Renee Niuvell Spa in Cairo, Egypt and Philadelphia, USA. Book mobile massage, waxing, facials, and henna art directly on our website.', group: 'SEO & Search', multiline: true },
   { key: 'seo_keywords', label: 'SEO keywords (comma-separated)', fallback: 'reneeniuvellespa, Renee Niuvell Spa, spa Cairo, spa Philadelphia, mobile massage Cairo, waxing Cairo, henna art Philadelphia, esthetics', group: 'SEO & Search' },
+
+  { key: 'hero_video', label: 'Hero background video URL', fallback: '/videos/spa-video-1.mp4', group: 'Videos' },
+  { key: 'setting_video', label: 'Sanctuary section video URL', fallback: '/videos/spa-video-2.mp4', group: 'Videos' },
+  { key: 'studio_video', label: 'Studio feature video URL', fallback: '/aestheticali-spa-moments.mp4', group: 'Videos' },
+  { key: 'closing_video', label: 'Closing CTA background video URL', fallback: '/videos/spa-video-2.mp4', group: 'Videos' },
 ]
 
 export const siteImageSlots = [

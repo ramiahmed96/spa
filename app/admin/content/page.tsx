@@ -2,6 +2,7 @@ import { eq } from 'drizzle-orm'
 import { db } from '@/lib/db'
 import { bookingRequests, settings } from '@/lib/schema'
 import { siteCopyFields } from '@/lib/site-copy'
+import { laravelApi } from '@/lib/laravel-api'
 import { isAdmin, updateSettings } from '../actions'
 import { AdminLoginScreen, AdminShell } from '@/components/admin-shell'
 
@@ -12,7 +13,11 @@ export default async function AdminContentPage({ searchParams }: { searchParams:
   if (!(await isAdmin())) return <AdminLoginScreen />
 
   const settingRows = db.select().from(settings).all()
-  const values = Object.fromEntries(settingRows.map((row) => [row.key, row.value]))
+  const remoteDashboard = await laravelApi.getAdminDashboard()
+  const remoteSettings = (remoteDashboard?.settings && typeof remoteDashboard.settings === 'object'
+    ? remoteDashboard.settings
+    : {}) as Record<string, string>
+  const values = { ...Object.fromEntries(settingRows.map((row) => [row.key, row.value])), ...remoteSettings }
   const newCount = db.select().from(bookingRequests).where(eq(bookingRequests.status, 'new')).all().length
 
   return (

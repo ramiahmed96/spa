@@ -7,7 +7,7 @@ export function notifyAdmin({
   message,
   href,
 }: {
-  type: 'booking' | 'ticket' | 'client'
+  type: 'booking' | 'ticket' | 'client' | 'order'
   title: string
   message: string
   href: string

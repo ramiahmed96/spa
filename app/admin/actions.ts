@@ -8,8 +8,9 @@ import { eq } from 'drizzle-orm'
 import { revalidatePath } from 'next/cache'
 import { z } from 'zod'
 import { db } from '@/lib/db'
-import { syncTableToLaravel } from '@/lib/laravel-sync'
-import { sendAdminEmail } from '@/lib/mailer'
+import { syncTableToLaravel, sendToLaravel } from '@/lib/laravel-sync'
+import { sendAdminEmail, sendCustomerEmail } from '@/lib/mailer'
+import { laravelApi } from '@/lib/laravel-api'
 import { adminNotifications, adminUsers, blockedIps, blockedSlots, bookingRequests, branches, clients, contactProfiles, galleryImages, loginAttempts, menuPrices, offers, services, settings, supportTickets, ticketMessages, visitorLogs } from '@/lib/schema'
 import { siteCopyFields, siteImageSlots } from '@/lib/site-copy'
 
@@ -66,6 +67,7 @@ function revalidateAll() {
   revalidatePath('/admin/notifications')
   revalidatePath('/admin/settings')
   revalidatePath('/admin/services')
+  revalidatePath('/admin/pricing')
   revalidatePath('/admin/media')
   revalidatePath('/admin/content')
   revalidatePath('/admin/locations')
@@ -99,8 +101,23 @@ export async function login(formData: FormData) {
   const now = Math.floor(Date.now() / 1000)
   const attempt = db.select().from(loginAttempts).where(eq(loginAttempts.email, email)).get()
   if (attempt && now - attempt.windowStartedAt < 900 && attempt.failures >= 5) redirect('/admin?error=invalid')
-  const user = db.select().from(adminUsers).where(eq(adminUsers.email, email)).get()
-  if (!user || !(await bcrypt.compare(parsed.data.password, user.passwordHash))) {
+
+  let authedUserId: string | null = null
+  const remoteLogin = await sendToLaravel<{ id?: number }>('/admin/login', {
+    email,
+    password: parsed.data.password,
+  })
+  if (remoteLogin.ok && remoteLogin.data?.id) {
+    authedUserId = String(remoteLogin.data.id)
+  } else if (remoteLogin.status === 0 || remoteLogin.status === 404) {
+    // Fallback to local SQLite admin_users if Laravel API is unreachable or /admin/login not yet deployed
+    const localUser = db.select().from(adminUsers).where(eq(adminUsers.email, email)).get()
+    if (localUser && (await bcrypt.compare(parsed.data.password, localUser.passwordHash))) {
+      authedUserId = String(localUser.id)
+    }
+  }
+
+  if (!authedUserId) {
     const inWindow = attempt && now - attempt.windowStartedAt < 900
     const failures = inWindow ? attempt.failures + 1 : 1
     const windowStartedAt = inWindow ? attempt.windowStartedAt : now
@@ -108,7 +125,7 @@ export async function login(formData: FormData) {
     redirect('/admin?error=invalid')
   }
   db.delete(loginAttempts).where(eq(loginAttempts.email, email)).run()
-  const token = await new SignJWT({ role: 'owner' }).setProtectedHeader({ alg: 'HS256' }).setSubject(String(user.id)).setIssuedAt().setExpirationTime('8h').sign(secret())
+  const token = await new SignJWT({ role: 'owner' }).setProtectedHeader({ alg: 'HS256' }).setSubject(authedUserId).setIssuedAt().setExpirationTime('8h').sign(secret())
   ;(await cookies()).set(cookieName, token, { httpOnly: true, secure: process.env.NODE_ENV === 'production', sameSite: 'lax', path: '/', maxAge: 8 * 60 * 60 })
   redirect('/admin')
 }
@@ -162,13 +179,44 @@ export async function updateSiteImage(formData: FormData) {
     redirect('/admin/media?saved=images#site-images')
   }
 
-  const { dataUrl, error } = await readUploadedImage(formData.get('image'))
-  if (error || !dataUrl) redirect('/admin/media?error=image#site-images')
+  const imageUrl = String(formData.get('image_url') ?? '').trim()
+  const fileEntry = formData.get('image')
+  let nextValue = ''
+  if (fileEntry instanceof File && fileEntry.size > 0) {
+    const { dataUrl, error } = await readUploadedImage(fileEntry)
+    if (error || !dataUrl) redirect('/admin/media?error=image#site-images')
+    nextValue = dataUrl
+  } else if (imageUrl) {
+    nextValue = imageUrl
+  } else {
+    redirect('/admin/media?error=image#site-images')
+  }
 
-  db.insert(settings).values({ key: slot.key, value: dataUrl }).onConflictDoUpdate({ target: settings.key, set: { value: dataUrl } }).run()
-  await syncTableToLaravel('settings', 'upsert_many', { items: { [slot.key]: dataUrl } })
+  db.insert(settings).values({ key: slot.key, value: nextValue }).onConflictDoUpdate({ target: settings.key, set: { value: nextValue } }).run()
+  await syncTableToLaravel('settings', 'upsert_many', { items: { [slot.key]: nextValue } })
   revalidateAll()
   redirect('/admin/media?saved=images#site-images')
+}
+
+export async function updateSiteVideo(formData: FormData) {
+  if (!(await isAdmin())) redirect('/admin')
+  const key = String(formData.get('key') ?? '')
+  if (!['hero_video', 'setting_video', 'studio_video', 'closing_video'].includes(key)) return
+
+  if (formData.get('reset') === '1') {
+    db.delete(settings).where(eq(settings.key, key)).run()
+    await syncTableToLaravel('settings', 'delete', { key })
+    revalidateAll()
+    redirect('/admin/media?saved=videos#site-videos')
+  }
+
+  const videoUrl = String(formData.get('video_url') ?? '').trim()
+  if (!videoUrl) redirect('/admin/media?error=video#site-videos')
+
+  db.insert(settings).values({ key, value: videoUrl }).onConflictDoUpdate({ target: settings.key, set: { value: videoUrl } }).run()
+  await syncTableToLaravel('settings', 'upsert_many', { items: { [key]: videoUrl } })
+  revalidateAll()
+  redirect('/admin/media?saved=videos#site-videos')
 }
 
 export async function addContactProfile(formData: FormData) {
@@ -480,7 +528,7 @@ export async function addMenuPrice(formData: FormData) {
     sort_order: maxOrder + 1,
   })
   revalidateAll()
-  redirect('/admin/services?priceSaved=1#price-management')
+  redirect('/admin/pricing?priceSaved=1#price-management')
 }
 
 export async function updateMenuPrice(formData: FormData) {
@@ -522,7 +570,7 @@ export async function updateMenuPrice(formData: FormData) {
     price_usd: parsed.data.priceUsd,
   })
   revalidateAll()
-  redirect('/admin/services?priceSaved=1#price-management')
+  redirect('/admin/pricing?priceSaved=1#price-management')
 }
 
 export async function updateExchangeRate(formData: FormData) {
@@ -533,7 +581,7 @@ export async function updateExchangeRate(formData: FormData) {
   db.insert(settings).values({ key: 'egp_per_usd', value: rateStr }).onConflictDoUpdate({ target: settings.key, set: { value: rateStr } }).run()
   await syncTableToLaravel('settings', 'upsert_many', { items: { egp_per_usd: rateStr } })
   revalidateAll()
-  redirect('/admin/services?priceSaved=1#price-management')
+  redirect('/admin/pricing?priceSaved=1#price-management')
 }
 
 export async function deleteMenuPrice(formData: FormData) {
@@ -543,18 +591,56 @@ export async function deleteMenuPrice(formData: FormData) {
   db.delete(menuPrices).where(eq(menuPrices.id, id)).run()
   await syncTableToLaravel('menu_prices', 'delete', { id })
   revalidateAll()
-  redirect('/admin/services?priceSaved=1#price-management')
+  redirect('/admin/pricing?priceSaved=1#price-management')
 }
 
 export async function updateBookingStatus(formData: FormData) {
   if (!(await isAdmin())) redirect('/admin')
   const id = Number(formData.get('id'))
-  const status = formData.get('status')
-  if (!Number.isInteger(id) || id < 1 || !['new', 'contacted', 'confirmed', 'closed'].includes(String(status))) return
-  db.update(bookingRequests).set({ status: String(status) }).where(eq(bookingRequests.id, id)).run()
-  await syncTableToLaravel('booking_requests', 'update', { id, status: String(status) })
+  const status = String(formData.get('status') || '')
+  if (!Number.isInteger(id) || id < 1 || !['new', 'contacted', 'confirmed', 'closed'].includes(status)) return
+  db.update(bookingRequests).set({ status }).where(eq(bookingRequests.id, id)).run()
+  await syncTableToLaravel('booking_requests', 'update', { id, status })
+
+  const notifyCustomer = formData.get('notify_customer') === 'true' || formData.get('notify_customer') === 'on'
+  const customMessage = String(formData.get('custom_message') || '').trim()
+
+  if (notifyCustomer) {
+    const remoteBooking = await laravelApi.getAdminBooking(id).catch(() => null)
+    const localBooking = db.select().from(bookingRequests).where(eq(bookingRequests.id, id)).get()
+    const email = remoteBooking?.email || localBooking?.email || String(formData.get('customer_email') || '')
+    const name = remoteBooking?.name || localBooking?.name || 'Guest'
+    const code = remoteBooking?.booking_number || `BK-${String(id).padStart(6, '0')}`
+    const service = remoteBooking?.service || localBooking?.service || 'Spa Visit'
+    const date = remoteBooking?.requested_date || localBooking?.requestedDate || ''
+    const time = remoteBooking?.requested_time || localBooking?.requestedTime || ''
+
+    const defaultMap: Record<string, string> = {
+      new: `We have received your booking request (${code}) for ${service}. Our team will review it shortly.`,
+      contacted: `Our spa concierge has reviewed your booking (${code}) for ${service} and reached out to finalize your visit.`,
+      confirmed: `Great news! Your spa booking (${code}) for ${service}${date ? ` on ${date}` : ''}${time ? ` at ${time}` : ''} is CONFIRMED. We look forward to welcoming you!`,
+      closed: `Your booking request (${code}) for ${service} has been closed. Please contact us if you would like to reschedule.`,
+    }
+    const bodyText = customMessage || defaultMap[status] || `Your booking (${code}) status is now: ${status.toUpperCase()}.`
+    await sendCustomerEmail({
+      to: email,
+      subject: `Booking Update (${code}) · Renee Niuvell Spa`,
+      text: `Hi ${name},\n\n${bodyText}\n\nBooking Number: ${code}\nStatus: ${status.toUpperCase()}\n\nWarmly,\nRenee Niuvell Spa`,
+      html: `
+        <h2>Booking Update · ${code}</h2>
+        <p>Hi ${name},</p>
+        <p>${bodyText.replace(/\n/g, '<br/>')}</p>
+        <p><strong>Status:</strong> ${status.toUpperCase()}</p>
+        <p>Warmly,<br/>Renee Niuvell Spa</p>
+      `,
+    })
+  }
+
   revalidateAll()
-  redirect(safeReturnTo(formData, '/admin/bookings'))
+  revalidatePath(`/admin/bookings/${id}`)
+  const target = safeReturnTo(formData, '/admin/bookings')
+  const sep = target.includes('?') ? '&' : '?'
+  redirect(notifyCustomer ? `${target}${sep}emailed=1` : target)
 }
 
 export async function deleteBookingRequest(formData: FormData) {

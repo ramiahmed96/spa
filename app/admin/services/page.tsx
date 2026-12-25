@@ -1,29 +1,25 @@
 import { asc, eq } from 'drizzle-orm'
 import { db } from '@/lib/db'
-import { bookingRequests, menuPrices, offers, services, settings } from '@/lib/schema'
-import { PriceEditor } from '@/components/admin-price-editor'
+import { bookingRequests, offers, services } from '@/lib/schema'
 import { addOffer, addService, deleteOffer, deleteService, isAdmin, toggleOffer, toggleService, updateOffer, updateService } from '../actions'
 import { AdminLoginScreen, AdminShell } from '@/components/admin-shell'
 
 export const dynamic = 'force-dynamic'
 
-export default async function AdminServicesPage({ searchParams }: { searchParams: Promise<{ saved?: string; priceSaved?: string }> }) {
+export default async function AdminServicesPage({ searchParams }: { searchParams: Promise<{ saved?: string }> }) {
   const params = await searchParams
   if (!(await isAdmin())) return <AdminLoginScreen />
 
   const serviceRows = db.select().from(services).orderBy(asc(services.sortOrder)).all()
   const offerRows = db.select().from(offers).orderBy(asc(offers.sortOrder)).all()
-  const priceRows = db.select().from(menuPrices).orderBy(asc(menuPrices.groupKey), asc(menuPrices.sortOrder)).all()
-  const egpPerUsdRaw = Number(db.select().from(settings).where(eq(settings.key, 'egp_per_usd')).get()?.value ?? '50')
-  const egpPerUsd = Number.isFinite(egpPerUsdRaw) && egpPerUsdRaw > 0 ? egpPerUsdRaw : 50
   const newCount = db.select().from(bookingRequests).where(eq(bookingRequests.status, 'new')).all().length
 
   return (
     <AdminShell
       active="services"
-      eyebrow="OFFERINGS & PRICING"
-      title="Services, Offers & Menu"
-      subtitle="Edit your featured services, gift & glow offers, and full Massage & Waxing EGP price list."
+      eyebrow="OFFERINGS & GIFTS"
+      title="Services & Offers"
+      subtitle="Edit your featured services and gift & glow offers."
       newBookingsCount={newCount}
     >
       {params.saved === 'services' && <p className="price-saved-message admin-banner" role="status">Services updated on the live site.</p>}
@@ -128,8 +124,6 @@ export default async function AdminServicesPage({ searchParams }: { searchParams
           </details>
         </section>
       </div>
-
-      <PriceEditor prices={priceRows} saved={params.priceSaved === '1'} egpPerUsd={egpPerUsd} />
     </AdminShell>
   )
 }

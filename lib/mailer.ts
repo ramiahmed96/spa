@@ -61,3 +61,45 @@ export async function sendAdminEmail({
     return { ok: false, error: err instanceof Error ? err.message : String(err) }
   }
 }
+
+export async function sendCustomerEmail({
+  to,
+  subject,
+  html,
+  text,
+}: {
+  to: string
+  subject: string
+  html: string
+  text: string
+}): Promise<{ ok: boolean; error?: string }> {
+  const recipient = (to || '').trim()
+  if (!recipient || !recipient.includes('@')) {
+    return { ok: false, error: 'Customer has no valid email address.' }
+  }
+  const cfg = getSmtpConfig()
+  if (!cfg.enabled || !cfg.host || !cfg.user || !cfg.pass) {
+    return { ok: false, error: 'SMTP is not configured or disabled.' }
+  }
+  try {
+    const transporter = nodemailer.createTransport({
+      host: cfg.host,
+      port: cfg.port,
+      secure: cfg.port === 465,
+      auth: {
+        user: cfg.user,
+        pass: cfg.pass,
+      },
+    })
+    await transporter.sendMail({
+      from: `"${cfg.fromName}" <${cfg.user}>`,
+      to: recipient,
+      subject,
+      text,
+      html,
+    })
+    return { ok: true }
+  } catch (err) {
+    return { ok: false, error: err instanceof Error ? err.message : String(err) }
+  }
+}

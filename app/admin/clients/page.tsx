@@ -1,6 +1,7 @@
 import { desc, eq } from 'drizzle-orm'
 import { db } from '@/lib/db'
 import { blockedIps, bookingRequests, clientLoginLogs, clients, supportTickets } from '@/lib/schema'
+import { laravelApi, type LaravelAdminBooking, type LaravelOrder } from '@/lib/laravel-api'
 import { blockIpAddress, deleteClientAccount, isAdmin } from '../actions'
 import { AdminLoginScreen, AdminShell } from '@/components/admin-shell'
 
@@ -23,6 +24,10 @@ export default async function AdminClientsPage({ searchParams }: { searchParams:
   const blocked = db.select().from(blockedIps).all()
   const blockedSet = new Set(blocked.map((b) => b.ipAddress))
   const newBookingsCount = allBookings.filter((b) => b.status === 'new').length
+
+  const dashboard = await laravelApi.getAdminDashboard()
+  const remoteOrders = (Array.isArray(dashboard?.orders) ? dashboard.orders : []) as LaravelOrder[]
+  const remoteBookings = (Array.isArray(dashboard?.bookings) ? dashboard.bookings : []) as LaravelAdminBooking[]
 
   return (
     <AdminShell
@@ -84,6 +89,7 @@ export default async function AdminClientsPage({ searchParams }: { searchParams:
                   <th>Phone</th>
                   <th>Joined</th>
                   <th>Bookings</th>
+                  <th>Orders</th>
                   <th>Tickets</th>
                   <th>Last IP</th>
                   <th>Actions</th>
@@ -91,7 +97,10 @@ export default async function AdminClientsPage({ searchParams }: { searchParams:
               </thead>
               <tbody>
                 {shownClients.map((client) => {
-                  const bookingCount = allBookings.filter((b) => b.clientId === client.id || b.email.toLowerCase() === client.email.toLowerCase()).length
+                  const localBookingCount = allBookings.filter((b) => b.clientId === client.id || b.email.toLowerCase() === client.email.toLowerCase()).length
+                  const remoteBookingCount = remoteBookings.filter((b) => b.client_id === client.id || b.email.toLowerCase() === client.email.toLowerCase()).length
+                  const bookingCount = Math.max(localBookingCount, remoteBookingCount)
+                  const orderCount = remoteOrders.filter((o) => o.client_id === client.id || o.customer_email.toLowerCase() === client.email.toLowerCase()).length
                   const ticketCount = allTickets.filter((t) => t.clientId === client.id).length
                   const lastLog = loginLogs.find((l) => l.clientId === client.id || l.email.toLowerCase() === client.email.toLowerCase())
                   const lastIp = lastLog?.ipAddress ?? '—'
@@ -99,17 +108,21 @@ export default async function AdminClientsPage({ searchParams }: { searchParams:
                   return (
                     <tr key={client.id}>
                       <td>
-                        <strong>{client.name}</strong>
+                        <a href={`/admin/clients/${client.id}`} style={{ textDecoration: 'underline' }}>
+                          <strong>{client.name}</strong>
+                        </a>
                         {isNew && <span className="status-pill" style={{ marginLeft: 8 }}>NEW</span>}
                       </td>
                       <td><a href={`mailto:${client.email}`}>{client.email}</a></td>
                       <td><a href={`tel:${client.phone.replace(/[^+\d]/g, '')}`}>{client.phone}</a></td>
                       <td>{client.createdAt.slice(0, 10)}</td>
                       <td>{bookingCount}</td>
+                      <td>{orderCount}</td>
                       <td>{ticketCount}</td>
                       <td>{lastIp}</td>
                       <td>
-                        <div style={{ display: 'flex', gap: 6 }}>
+                        <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                          <a className="button button-small button-dark" href={`/admin/clients/${client.id}`}>Details →</a>
                           {lastLog && !blockedSet.has(lastLog.ipAddress) && (
                             <form action={blockIpAddress}>
                               <input type="hidden" name="ipAddress" value={lastLog.ipAddress} />

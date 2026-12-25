@@ -64,6 +64,8 @@ export type LaravelSiteData = {
     alt: string
     image: string
   }>
+  products?: LaravelProduct[]
+  categories?: LaravelCategory[]
   contact_profiles?: Array<{
     id: number
     label: string
@@ -107,13 +109,113 @@ async function fetchFromLaravel<T>(path: string, useAdminToken = false): Promise
   }
 }
 
+export type LaravelCategory = {
+  id: number
+  slug: string
+  name: string
+  name_arabic?: string
+  active: boolean | number
+  sort_order?: number
+}
+
+export type LaravelBookingLookup = {
+  id: number
+  booking_number: string
+  name: string
+  service: string
+  treatments?: string
+  location: string
+  requested_date: string
+  requested_time: string
+  message: string
+  status: string
+  created_at?: string
+}
+
+export type LaravelAdminBooking = LaravelBookingLookup & {
+  email: string
+  phone: string
+  client_id?: number | null
+  updated_at?: string
+}
+
+export type LaravelOrder = {
+  id: number
+  client_id?: number | null
+  order_number: string
+  customer_name: string
+  customer_email: string
+  customer_phone: string
+  city: string
+  shipping_address: string
+  currency: 'EGP' | 'USD'
+  subtotal_amount?: number
+  tax_amount?: number
+  shipping_amount?: number
+  total_amount: number
+  notes?: string
+  status: string
+  created_at?: string
+  updated_at?: string
+  items?: Array<{
+    id: number
+    product_id?: number | null
+    product_name: string
+    unit_price: number
+    quantity: number
+    subtotal: number
+  }>
+}
+
+export type LaravelProduct = {
+  id: number
+  slug: string
+  name: string
+  name_arabic?: string
+  category: string
+  category_arabic?: string
+  size?: string
+  short_description?: string
+  short_description_arabic?: string
+  description: string
+  description_arabic?: string
+  ingredients?: string
+  how_to_use?: string
+  meta_title?: string
+  meta_description?: string
+  meta_keywords?: string
+  price_egp: number
+  price_usd: number
+  image: string
+  stock: number
+  active: boolean | number
+  sort_order?: number
+}
+
 export const laravelApi = {
   getHealth: () => fetchFromLaravel<Record<string, unknown>>('/health'),
   getFrontSite: () => fetchFromLaravel<LaravelSiteData>('/site'),
   getBranches: () => fetchFromLaravel<unknown[]>('/branches'),
+  getProducts: () => fetchFromLaravel<LaravelProduct[]>('/products'),
+  getCategories: () => fetchFromLaravel<LaravelCategory[]>('/categories'),
+  getProduct: (slugOrId: string | number) => fetchFromLaravel<LaravelProduct>(`/products/${encodeURIComponent(String(slugOrId))}`),
   getAdminDashboard: () => fetchFromLaravel<Record<string, unknown>>('/admin/dashboard', true),
-  getAdminBookings: () => fetchFromLaravel<unknown[]>('/bookings', true),
+  getAdminBookings: () => fetchFromLaravel<LaravelAdminBooking[]>('/bookings', true),
+  getAdminBooking: (id: number | string) => fetchFromLaravel<LaravelAdminBooking>(`/bookings/${id}`, true),
   getAdminClients: () => fetchFromLaravel<unknown[]>('/clients', true),
   getAdminTickets: () => fetchFromLaravel<unknown[]>('/tickets', true),
+  getAdminOrders: () => fetchFromLaravel<unknown[]>('/orders', true),
+  getAdminOrder: (id: number | string) => fetchFromLaravel<Record<string, unknown>>(`/orders/${id}`, true),
+  getClientOrders: (clientId: number, email?: string) =>
+    fetchFromLaravel<LaravelOrder[]>(
+      `/orders/by-client?client_id=${encodeURIComponent(String(clientId))}&email=${encodeURIComponent(email || '')}`,
+      true
+    ),
+  trackOrder: (orderNumber: string, contact: string) =>
+    fetchFromLaravel<LaravelOrder>(
+      `/orders/track?order_number=${encodeURIComponent(orderNumber)}&contact=${encodeURIComponent(contact)}`
+    ),
+  lookupBookings: (query: string) =>
+    fetchFromLaravel<LaravelBookingLookup[]>(`/bookings/lookup?query=${encodeURIComponent(query)}`),
   getAdminVisitors: (page = 1) => fetchFromLaravel<Record<string, unknown>>(`/visitors?page=${page}`, true),
 }
