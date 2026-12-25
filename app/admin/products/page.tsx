@@ -3,6 +3,7 @@ import { db } from '@/lib/db'
 import { bookingRequests } from '@/lib/schema'
 import { laravelApi, type LaravelCategory, type LaravelProduct } from '@/lib/laravel-api'
 import { AdminLoginScreen, AdminShell } from '@/components/admin-shell'
+import { AdminPagination, paginateSlice } from '@/components/admin-pagination'
 import { isAdmin } from '../actions'
 import {
   addProductAction,
@@ -29,13 +30,14 @@ const IMAGE_CHOICES = [
 export default async function AdminProductsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ saved?: string; error?: string }>
+  searchParams: Promise<{ saved?: string; error?: string; page?: string }>
 }) {
   const params = await searchParams
   if (!(await isAdmin())) return <AdminLoginScreen />
 
   const dashboard = await laravelApi.getAdminDashboard()
   const products = (Array.isArray(dashboard?.products) ? dashboard.products : []) as LaravelProduct[]
+  const { paged: pagedProducts, page, totalPages, totalItems } = paginateSlice(products, params.page, 8)
   const categories = (Array.isArray(dashboard?.categories) ? dashboard.categories : []) as LaravelCategory[]
   const newCount = db.select().from(bookingRequests).where(eq(bookingRequests.status, 'new')).all().length
 
@@ -256,7 +258,7 @@ export default async function AdminProductsPage({
         </details>
 
         <div className="crud-list">
-          {products.map((product) => {
+          {pagedProducts.map((product) => {
             const isActive = Boolean(product.active)
             return (
               <div className="crud-card" key={product.id}>
@@ -398,6 +400,13 @@ export default async function AdminProductsPage({
             )
           })}
         </div>
+        <AdminPagination
+          page={page}
+          totalPages={totalPages}
+          totalItems={totalItems}
+          perPage={8}
+          basePath="/admin/products"
+        />
       </section>
     </AdminShell>
   )

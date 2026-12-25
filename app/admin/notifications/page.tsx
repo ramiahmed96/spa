@@ -3,6 +3,7 @@ import { db } from '@/lib/db'
 import { adminNotifications, bookingRequests } from '@/lib/schema'
 import { isAdmin, markAllNotificationsRead, markNotificationRead } from '../actions'
 import { AdminLoginScreen, AdminShell } from '@/components/admin-shell'
+import { AdminPagination, paginateSlice } from '@/components/admin-pagination'
 
 export const dynamic = 'force-dynamic'
 
@@ -10,13 +11,15 @@ const typeLabels: Record<string, string> = {
   booking: 'NEW BOOKING',
   ticket: 'SUPPORT TICKET',
   client: 'NEW CLIENT',
+  order: 'NEW ORDER',
 }
 
-export default async function AdminNotificationsPage({ searchParams }: { searchParams: Promise<{ saved?: string }> }) {
+export default async function AdminNotificationsPage({ searchParams }: { searchParams: Promise<{ saved?: string; page?: string }> }) {
   const params = await searchParams
   if (!(await isAdmin())) return <AdminLoginScreen />
 
-  const notifications = db.select().from(adminNotifications).orderBy(desc(adminNotifications.createdAt)).limit(100).all()
+  const notifications = db.select().from(adminNotifications).orderBy(desc(adminNotifications.createdAt)).limit(200).all()
+  const { paged: pagedNotifications, page, totalPages, totalItems } = paginateSlice(notifications, params.page, 15)
   const unreadCount = notifications.filter((n) => !n.isRead).length
   const newBookingsCount = db.select().from(bookingRequests).where(eq(bookingRequests.status, 'new')).all().length
 
@@ -44,7 +47,7 @@ export default async function AdminNotificationsPage({ searchParams }: { searchP
 
         {notifications.length ? (
           <div className="crud-list" style={{ marginTop: 16 }}>
-            {notifications.map((item) => (
+            {pagedNotifications.map((item) => (
               <div className={`notif-card ${item.isRead ? '' : 'notif-unread'}`} key={item.id}>
                 <div className="crud-card-head">
                   <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
@@ -69,6 +72,13 @@ export default async function AdminNotificationsPage({ searchParams }: { searchP
         ) : (
           <p className="booking-empty">No notifications yet. New bookings, tickets, and client registrations will appear here.</p>
         )}
+        <AdminPagination
+          page={page}
+          totalPages={totalPages}
+          totalItems={totalItems}
+          perPage={15}
+          basePath="/admin/notifications"
+        />
       </section>
     </AdminShell>
   )

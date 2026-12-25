@@ -4,10 +4,11 @@ import { blockedIps, bookingRequests, clientLoginLogs, clients, supportTickets }
 import { laravelApi, type LaravelAdminBooking, type LaravelOrder } from '@/lib/laravel-api'
 import { blockIpAddress, deleteClientAccount, isAdmin } from '../actions'
 import { AdminLoginScreen, AdminShell } from '@/components/admin-shell'
+import { AdminPagination, paginateSlice } from '@/components/admin-pagination'
 
 export const dynamic = 'force-dynamic'
 
-export default async function AdminClientsPage({ searchParams }: { searchParams: Promise<{ filter?: string; saved?: string }> }) {
+export default async function AdminClientsPage({ searchParams }: { searchParams: Promise<{ filter?: string; saved?: string; page?: string }> }) {
   const params = await searchParams
   if (!(await isAdmin())) return <AdminLoginScreen />
 
@@ -17,6 +18,7 @@ export default async function AdminClientsPage({ searchParams }: { searchParams:
   const allClients = db.select().from(clients).orderBy(desc(clients.createdAt)).all()
   const newClients = allClients.filter((c) => c.createdAt >= sevenDaysAgo)
   const shownClients = filter === 'new' ? newClients : allClients
+  const { paged: pagedClients, page, totalPages, totalItems } = paginateSlice(shownClients, params.page, 15)
 
   const allBookings = db.select().from(bookingRequests).all()
   const allTickets = db.select().from(supportTickets).all()
@@ -96,7 +98,7 @@ export default async function AdminClientsPage({ searchParams }: { searchParams:
                 </tr>
               </thead>
               <tbody>
-                {shownClients.map((client) => {
+                {pagedClients.map((client) => {
                   const localBookingCount = allBookings.filter((b) => b.clientId === client.id || b.email.toLowerCase() === client.email.toLowerCase()).length
                   const remoteBookingCount = remoteBookings.filter((b) => b.client_id === client.id || b.email.toLowerCase() === client.email.toLowerCase()).length
                   const bookingCount = Math.max(localBookingCount, remoteBookingCount)
@@ -145,6 +147,14 @@ export default async function AdminClientsPage({ searchParams }: { searchParams:
         ) : (
           <p className="booking-empty">No clients found in this view yet.</p>
         )}
+        <AdminPagination
+          page={page}
+          totalPages={totalPages}
+          totalItems={totalItems}
+          perPage={15}
+          basePath="/admin/clients"
+          query={{ filter: filter === 'new' ? 'new' : undefined }}
+        />
       </section>
     </AdminShell>
   )

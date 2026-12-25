@@ -5,6 +5,7 @@ import { formatSlotLabel } from '@/lib/availability'
 import { laravelApi, type LaravelAdminBooking } from '@/lib/laravel-api'
 import { deleteBookingRequest, isAdmin, updateBookingStatus } from '../actions'
 import { AdminLoginScreen, AdminShell } from '@/components/admin-shell'
+import { AdminPagination, paginateSlice } from '@/components/admin-pagination'
 
 export const dynamic = 'force-dynamic'
 
@@ -13,7 +14,7 @@ const statusFilters = ['all', 'new', 'contacted', 'confirmed', 'closed'] as cons
 export default async function AdminBookingsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ status?: string; saved?: string; emailed?: string; q?: string }>
+  searchParams: Promise<{ status?: string; saved?: string; emailed?: string; q?: string; page?: string }>
 }) {
   const params = await searchParams
   if (!(await isAdmin())) return <AdminLoginScreen />
@@ -64,6 +65,7 @@ export default async function AdminBookingsPage({
       r.location.toLowerCase().includes(query)
     return matchesStatus && matchesQuery
   })
+  const { paged: pagedRows, page, totalPages, totalItems } = paginateSlice(rows, params.page, 10)
 
   return (
     <AdminShell
@@ -152,7 +154,7 @@ export default async function AdminBookingsPage({
           </div>
         ) : (
           <div className="orders-list">
-            {rows.map((request) => {
+            {pagedRows.map((request) => {
               const treatmentList = (request.treatments || '')
                 .split(',')
                 .map((t) => t.trim())
@@ -266,6 +268,14 @@ export default async function AdminBookingsPage({
             })}
           </div>
         )}
+        <AdminPagination
+          page={page}
+          totalPages={totalPages}
+          totalItems={totalItems}
+          perPage={10}
+          basePath="/admin/bookings"
+          query={{ status: filter !== 'all' ? filter : undefined, q: params.q }}
+        />
       </section>
     </AdminShell>
   )

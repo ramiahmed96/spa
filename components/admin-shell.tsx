@@ -16,6 +16,7 @@ type AdminPageKey =
   | 'pricing'
   | 'products'
   | 'orders'
+  | 'gift-cards'
   | 'categories'
   | 'media'
   | 'content'
@@ -35,6 +36,7 @@ const navItems: { key: AdminPageKey; href: string; label: string }[] = [
   { key: 'pricing', href: '/admin/pricing', label: 'Pricing' },
   { key: 'products', href: '/admin/products', label: 'Products' },
   { key: 'orders', href: '/admin/orders', label: 'Orders' },
+  { key: 'gift-cards', href: '/admin/gift-cards', label: 'Gift Cards' },
   { key: 'categories', href: '/admin/categories', label: 'Categories' },
   { key: 'media', href: '/admin/media', label: 'Photos & Gallery' },
   { key: 'content', href: '/admin/content', label: 'Copy & SEO' },

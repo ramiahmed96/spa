@@ -1,6 +1,7 @@
 import { asc, eq } from 'drizzle-orm'
 import { db } from '@/lib/db'
 import { bookingRequests, offers, services } from '@/lib/schema'
+import { laravelApi } from '@/lib/laravel-api'
 import { addOffer, addService, deleteOffer, deleteService, isAdmin, toggleOffer, toggleService, updateOffer, updateService } from '../actions'
 import { AdminLoginScreen, AdminShell } from '@/components/admin-shell'
 
@@ -10,8 +11,27 @@ export default async function AdminServicesPage({ searchParams }: { searchParams
   const params = await searchParams
   if (!(await isAdmin())) return <AdminLoginScreen />
 
-  const serviceRows = db.select().from(services).orderBy(asc(services.sortOrder)).all()
-  const offerRows = db.select().from(offers).orderBy(asc(offers.sortOrder)).all()
+  const dashboard = await laravelApi.getAdminDashboard()
+  const serviceRows = Array.isArray(dashboard?.services)
+    ? (dashboard.services as Array<{ id: number; title: string; description: string; button_label: string; href: string; active: boolean | number }>).map((s) => ({
+        id: s.id,
+        title: s.title,
+        description: s.description,
+        buttonLabel: s.button_label,
+        href: s.href,
+        active: Boolean(s.active),
+      }))
+    : db.select().from(services).orderBy(asc(services.sortOrder)).all()
+  const offerRows = Array.isArray(dashboard?.offers)
+    ? (dashboard.offers as Array<{ id: number; title: string; description: string; badge: string | null; href: string | null; active: boolean | number }>).map((o) => ({
+        id: o.id,
+        title: o.title,
+        description: o.description,
+        badge: o.badge,
+        href: o.href,
+        active: Boolean(o.active),
+      }))
+    : db.select().from(offers).orderBy(asc(offers.sortOrder)).all()
   const newCount = db.select().from(bookingRequests).where(eq(bookingRequests.status, 'new')).all().length
 
   return (

@@ -9,7 +9,7 @@ import { db } from '@/lib/db'
 import { clientLoginLogs, clients, supportTickets, ticketMessages } from '@/lib/schema'
 import { clearClientSessionCookie, getClientSession, getRequestIp, isIpBlocked, setClientSessionCookie } from '@/lib/client-auth'
 import { sendToLaravel, syncTableToLaravel } from '@/lib/laravel-sync'
-import { sendAdminEmail } from '@/lib/mailer'
+import { sendAdminEmail, sendCustomerEmail } from '@/lib/mailer'
 import { notifyAdmin } from '@/lib/notifications'
 
 function logClientAttempt(clientId: number | null, email: string, ipAddress: string, status: 'success' | 'failed' | 'blocked') {
@@ -124,9 +124,36 @@ export async function loginClient(formData: FormData) {
 
   if (!parsed.success) redirect('/account?error=invalid')
 
-  const client = db.select().from(clients).where(eq(clients.email, parsed.data.email)).get()
-  if (!client || !(await bcrypt.compare(parsed.data.password, client.passwordHash))) {
-    logClientAttempt(client?.id ?? null, parsed.data.email, ipAddress, 'failed')
+  const remoteLogin = await sendToLaravel<{ id?: number; name?: string; email?: string; phone?: string }>('/clients/login', {
+    email: parsed.data.email,
+    password: parsed.data.password,
+  })
+
+  let client = db.select().from(clients).where(eq(clients.email, parsed.data.email)).get()
+
+  if (remoteLogin.ok && remoteLogin.data?.id) {
+    if (!client) {
+      const passwordHash = await bcrypt.hash(parsed.data.password, 10)
+      const inserted = db.insert(clients).values({
+        name: remoteLogin.data.name || 'Client',
+        email: parsed.data.email,
+        phone: remoteLogin.data.phone || '',
+        passwordHash,
+        createdAt: new Date().toISOString(),
+      }).run()
+      client = db.select().from(clients).where(eq(clients.id, Number(inserted.lastInsertRowid))).get()
+    }
+  } else if (remoteLogin.status === 0 || remoteLogin.status === 404) {
+    if (!client || !(await bcrypt.compare(parsed.data.password, client.passwordHash))) {
+      client = undefined
+    }
+  } else {
+    client = undefined
+  }
+
+  if (!client) {
+    const existing = db.select({ id: clients.id }).from(clients).where(eq(clients.email, parsed.data.email)).get()
+    logClientAttempt(existing?.id ?? null, parsed.data.email, ipAddress, 'failed')
     revalidatePath('/admin/tickets')
     redirect('/account?error=invalid')
   }
@@ -299,4 +326,83 @@ export async function replySupportTicket(formData: FormData) {
   revalidatePath('/account')
   revalidatePath('/admin/tickets')
   redirect('/account?saved=reply#tickets')
+}
+
+export async function requestPasswordResetAction(formData: FormData) {
+  const emailRaw = String(formData.get('email') || '').trim().toLowerCase()
+  const parsed = z.string().email().max(254).safeParse(emailRaw)
+  if (!parsed.success) {
+    redirect('/account/forgot-password?error=invalid_email')
+  }
+
+  const email = parsed.data
+  const res = await sendToLaravel<{ found?: boolean; code?: string; name?: string; expires_minutes?: number }>(
+    '/clients/forgot-password',
+    { email },
+    true
+  )
+
+  if (!res.ok) {
+    redirect('/account/forgot-password?error=server')
+  }
+
+  if (!res.data?.found || !res.data.code) {
+    redirect(`/account/forgot-password?error=not_found&email=${encodeURIComponent(email)}`)
+  }
+
+  const mailRes = await sendCustomerEmail({
+    to: email,
+    subject: 'Your Password Reset Code · Renee Niuvell Spa',
+    text: `Hi ${res.data.name || 'Bestie'},\n\nYour password reset verification code is: ${res.data.code}\n\nThis code expires in ${res.data.expires_minutes ?? 15} minutes. Enter it on the website to set your new password.\n\nWarmly,\nRenee Niuvell Spa`,
+    html: `
+      <h2>Password Reset Verification</h2>
+      <p>Hi ${res.data.name || 'Bestie'},</p>
+      <p>Your 6-digit password reset code is:</p>
+      <p style="font-size:28px;font-weight:700;letter-spacing:6px;padding:12px 18px;background:#eef3ec;display:inline-block;border-radius:10px;">${res.data.code}</p>
+      <p>This code expires in ${res.data.expires_minutes ?? 15} minutes.</p>
+      <p>Warmly,<br/>Renee Niuvell Spa</p>
+    `,
+  })
+  if (!mailRes.ok) {
+    redirect(`/account/forgot-password?step=verify&email=${encodeURIComponent(email)}&error=smtp`)
+  }
+
+  redirect(`/account/forgot-password?step=verify&email=${encodeURIComponent(email)}&sent=1`)
+}
+
+export async function confirmPasswordResetAction(formData: FormData) {
+  const email = String(formData.get('email') || '').trim().toLowerCase()
+  const code = String(formData.get('code') || '').trim()
+  const newPassword = String(formData.get('newPassword') || '')
+  const confirmPassword = String(formData.get('confirmPassword') || '')
+
+  if (!email || !/^\d{6}$/.test(code)) {
+    redirect(`/account/forgot-password?step=verify&email=${encodeURIComponent(email)}&error=invalid_code`)
+  }
+  if (newPassword.length < 8 || !/[a-zA-Z]/.test(newPassword) || !/[0-9]/.test(newPassword)) {
+    redirect(`/account/forgot-password?step=verify&email=${encodeURIComponent(email)}&error=weak_password`)
+  }
+  if (newPassword !== confirmPassword) {
+    redirect(`/account/forgot-password?step=verify&email=${encodeURIComponent(email)}&error=mismatch`)
+  }
+
+  const passwordHash = await bcrypt.hash(newPassword, 10)
+  const res = await sendToLaravel<{ reset?: boolean }>(
+    '/clients/reset-password',
+    { email, code, password_hash: passwordHash },
+    true
+  )
+
+  if (!res.ok) {
+    redirect(`/account/forgot-password?step=verify&email=${encodeURIComponent(email)}&error=invalid_code`)
+  }
+
+  // Keep local SQLite fallback in sync
+  try {
+    db.update(clients).set({ passwordHash }).where(eq(clients.email, email)).run()
+  } catch {
+    // non-fatal
+  }
+
+  redirect('/account?saved=password_reset')
 }

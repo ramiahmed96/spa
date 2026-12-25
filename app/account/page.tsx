@@ -55,6 +55,11 @@ export default async function ClientAccountPage({
             <a href="/account?mode=register" className={`auth-tab ${isRegister ? 'auth-tab-active' : ''}`}>Create account</a>
           </div>
 
+          {params.saved === 'password_reset' && (
+            <p className="price-saved-message" role="status" style={{ marginBottom: 14 }}>
+              Your password has been updated! Sign in with your new password.
+            </p>
+          )}
           {params.error && errorMessages[params.error] && (
             <p className="form-error" role="alert">{errorMessages[params.error]}</p>
           )}
@@ -72,7 +77,12 @@ export default async function ClientAccountPage({
             <form action={loginClient} className="admin-form">
               <label>Email address<input name="email" type="email" required maxLength={254} autoComplete="email" /></label>
               <label>Password<input name="password" type="password" required maxLength={128} autoComplete="current-password" /></label>
-              <button className="button button-dark" type="submit">Sign in <span aria-hidden="true">→</span></button>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+                <button className="button button-dark" type="submit">Sign in <span aria-hidden="true">→</span></button>
+                <a href="/account/forgot-password" className="text-link" style={{ fontSize: 13 }}>
+                  Forgot password? →
+                </a>
+              </div>
             </form>
           )}
           <a className="back-link" href="/">← Back to the spa</a>

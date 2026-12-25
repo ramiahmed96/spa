@@ -3,6 +3,7 @@ import { db } from '@/lib/db'
 import { bookingRequests } from '@/lib/schema'
 import { laravelApi } from '@/lib/laravel-api'
 import { AdminLoginScreen, AdminShell } from '@/components/admin-shell'
+import { AdminPagination, paginateSlice } from '@/components/admin-pagination'
 import { isAdmin } from '../actions'
 import { deleteOrderAction, updateOrderStatusAction } from '../products/actions'
 
@@ -35,7 +36,7 @@ const STATUS_TABS = ['all', 'pending', 'confirmed', 'shipped', 'completed', 'can
 export default async function AdminOrdersPage({
   searchParams,
 }: {
-  searchParams: Promise<{ saved?: string; error?: string; status?: string; q?: string }>
+  searchParams: Promise<{ saved?: string; error?: string; status?: string; q?: string; page?: string }>
 }) {
   const params = await searchParams
   if (!(await isAdmin())) return <AdminLoginScreen />
@@ -57,6 +58,7 @@ export default async function AdminOrdersPage({
       (o.city || '').toLowerCase().includes(query)
     return matchesStatus && matchesQuery
   })
+  const { paged: pagedOrders, page, totalPages, totalItems } = paginateSlice(filteredOrders, params.page, 10)
 
   const countByStatus = (s: string) => allOrders.filter((o) => o.status.toLowerCase() === s).length
   const totalEgp = allOrders
@@ -175,7 +177,7 @@ export default async function AdminOrdersPage({
           </div>
         ) : (
           <div className="orders-list">
-            {filteredOrders.map((order) => (
+            {pagedOrders.map((order) => (
               <article className="order-row-card" key={order.id}>
                 <div className="order-row-top">
                   <div className="order-row-id">
@@ -262,6 +264,14 @@ export default async function AdminOrdersPage({
             ))}
           </div>
         )}
+        <AdminPagination
+          page={page}
+          totalPages={totalPages}
+          totalItems={totalItems}
+          perPage={10}
+          basePath="/admin/orders"
+          query={{ status: statusFilter !== 'all' ? statusFilter : undefined, q: params.q }}
+        />
       </section>
     </AdminShell>
   )

@@ -167,6 +167,24 @@ export type LaravelOrder = {
   }>
 }
 
+export type LaravelGiftCard = {
+  id: number
+  code: string
+  currency: 'EGP' | 'USD'
+  amount: number
+  branch: string
+  service?: string
+  sender_name: string
+  sender_phone: string
+  sender_email: string
+  recipient_name: string
+  recipient_contact?: string
+  message?: string
+  status: string
+  admin_note?: string
+  created_at?: string
+}
+
 export type LaravelProduct = {
   id: number
   slug: string
@@ -205,6 +223,10 @@ export const laravelApi = {
   getAdminClients: () => fetchFromLaravel<unknown[]>('/clients', true),
   getAdminTickets: () => fetchFromLaravel<unknown[]>('/tickets', true),
   getAdminOrders: () => fetchFromLaravel<unknown[]>('/orders', true),
+  getAdminGiftCards: () => fetchFromLaravel<LaravelGiftCard[]>('/gift-cards', true),
+  getAdminGiftCard: (id: number | string) => fetchFromLaravel<LaravelGiftCard>(`/gift-cards/${id}`, true),
+  lookupGiftCards: (query: string) =>
+    fetchFromLaravel<LaravelGiftCard[]>(`/gift-cards/lookup?query=${encodeURIComponent(query)}`),
   getAdminOrder: (id: number | string) => fetchFromLaravel<Record<string, unknown>>(`/orders/${id}`, true),
   getClientOrders: (clientId: number, email?: string) =>
     fetchFromLaravel<LaravelOrder[]>(
